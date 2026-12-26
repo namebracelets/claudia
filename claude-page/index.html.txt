@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Claudia</title>
+<meta name="claude:search" content="Talk with Claudia, the photo-real AI pop singer with the black bob, orange streak and headset mic. Type a message, Claude writes the reply, and she says it aloud with matching lips, nods, raised brows and smiles while the words light up. She can also read pasted text aloud. A talking avatar on a dark arena stage.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07070a;--ink:#f4f1ee;--soft:#a9b0b8;--clay:#ff9a68;--panel:#14161b;--line:#ffffff22}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--clay);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#07070a88 0,#07070a00 13%,#07070a00 47%,#07070ad9 66%,#07070a 82%)}
+.bar{position:fixed;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;gap:8px;padding:10px 12px}
+.state{display:flex;align-items:center;gap:9px;margin-right:auto;font-size:15px;color:#d5dae0}
+.state svg{width:22px;height:22px;fill:var(--clay);overflow:visible}
+.busy .state svg{animation:spin 2.6s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.ic{width:44px;height:44px;border:0;border-radius:50%;background:#14161bd0;display:grid;place-items:center;flex:none}
+.ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic[aria-pressed=true]{background:var(--clay);color:#1c0c04}
+#slot{width:44px;height:44px;flex:none;display:grid}
+#hint{font-size:14px;color:#ffc4a6}
+</style>
+<div id="stage"><canvas id="cv" role="img" aria-label="Claudia: black bob, one orange streak, star hair clip and a headset mic, on a dark arena stage"></canvas><div id="shade"></div></div>
+<header class="bar">
+<div class="state"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path id="star"/></svg><span id="st" role="status">Getting ready</span></div>
+<span id="hint" hidden>Tap for sound</span>
+<div id="slot"><button class="ic" id="snd" aria-label="Voice off" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="wv" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button></div>
+<button class="ic" id="set" aria-label="Voice and settings" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></button>
+</header>
+<style>
+.talk{position:fixed;z-index:2;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;padding:0 14px 12px;max-height:44dvh}
+#log{overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:30px 2px 4px;-webkit-mask-image:linear-gradient(#0000 0,#000 30px);mask-image:linear-gradient(#0000 0,#000 30px);scrollbar-width:none}
+#log::-webkit-scrollbar{display:none}
+#log p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.me{align-self:flex-end;max-width:86%;color:var(--soft);text-align:right;font-size:15px}
+.her{font-size:17px;line-height:1.45;color:#c5cad0}
+.her.now{font-size:21px;line-height:1.4;font-weight:600;color:var(--ink);text-shadow:0 1px 12px #000c}
+.her i{font-style:normal}
+.her.live span{color:#ffffff78}
+.her.live .was,.her.live .said{color:#fff}
+.her.live .now{color:var(--clay)}
+.note{font-size:14px;color:#ffc4a6}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1px solid var(--line);background:#14161bc4;border-radius:22px;padding:10px 14px;font-size:15px;min-height:44px}
+.row{display:flex;align-items:flex-end;gap:10px}
+form{flex:1;display:flex;align-items:flex-end;gap:8px;background:#14161bf2;border:1px solid var(--line);border-radius:26px;padding:5px}
+textarea{flex:1;border:0;background:none;resize:none;outline:0;padding:9px 4px;max-height:132px;line-height:1.45;font-size:16px}
+textarea:focus-visible{outline:none}
+textarea::placeholder{color:#98a0a9}
+form:focus-within{border-color:#ff9a6899}
+form .ic{background:none}
+#go.hot{background:var(--ink);color:#1c0c04}
+#mic{width:56px;height:56px;border:0;border-radius:50%;background:var(--clay);color:#1c0c04;display:grid;place-items:center;flex:none}
+#mic svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mic[aria-pressed=true]{animation:ring 1.3s ease-out infinite}
+@keyframes ring{from{box-shadow:0 0 0 0 #ff9a68b0}to{box-shadow:0 0 0 20px #ff9a6800}}
+.me.live{max-width:94%;font-size:19px;line-height:1.4;color:var(--ink)}
+#card{background:#14161bf2;border:1px solid var(--line);border-radius:18px;padding:12px 14px;display:grid;gap:2px;justify-items:start}
+#card p{margin:0;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+#card button{border:0;background:none;padding:0;min-height:40px;font-size:15px;color:var(--clay);text-decoration:underline;text-underline-offset:3px;text-align:left}
+#go svg{stroke-width:2.2}
+#mode[aria-pressed=true]{background:#f4f1ee;color:#1c0c04}
+@media(max-height:560px) and (max-width:899px){.chips{display:none}.talk{max-height:44dvh}.her.now{font-size:18px}}
+@media(max-height:560px) and (max-width:899px){.talk:has(#card:not([hidden])){max-height:none}.talk:has(#card:not([hidden])) #log{display:none}}
+@media(min-width:900px){.talk{left:54%;right:3%;top:0;bottom:0;max-height:none;padding:76px 0 26px;justify-content:flex-end}#shade{background:linear-gradient(90deg,#07070a00 42%,#07070ae0 62%),linear-gradient(180deg,#07070a00 62%,#07070a 100%)}.her.now{font-size:25px}}
+</style>
+<main class="talk">
+<div id="log" role="log" aria-live="polite"><p class="her now" id="hello">Hi, I'm Claudia. Claude does the thinking, I do the talking.</p></div>
+<div class="chips" id="chips"><button data-a="hi">Hear her say hello</button><button data-a="ask">What can you do?</button><button data-a="read">Read to me</button></div>
+<div id="card" hidden role="status"><p id="cardt"></p><button type="button" id="cpl"></button></div>
+<div class="row"><form id="f">
+<button type="button" class="ic" id="mode" aria-pressed="false" aria-label="Read pasted text aloud"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13"/></svg></button>
+<label class="sr" for="q">Message to Claudia</label><textarea id="q" rows="1" placeholder="Or type here" maxlength="12000" enterkeyhint="send"></textarea>
+<button class="ic" id="go" aria-label="Send"><svg viewBox="0 0 24 24"><path id="goi" d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+</form>
+<button type="button" id="mic" aria-label="Talk to Claudia" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.500" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button></div>
+</main>
+<style>
+#sheet{position:fixed;z-index:5;right:12px;top:62px;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 80px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:15px;box-shadow:0 18px 60px #000c}
+#sheet h2{font-size:16px;margin:0 0 8px;font-weight:600}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.opts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.opts button,#reset{min-height:44px;border:1px solid var(--line);border-radius:12px;background:#ffffff0c}
+.opts button[aria-pressed=true]{background:var(--clay);border-color:var(--clay);color:#1c0c04;font-weight:600}
+#sheet .opts+small{margin-top:8px}
+#sheet small{display:block;color:var(--soft);font-size:14px;line-height:1.45}
+#sheet a{color:var(--clay)}
+.dial{display:grid;grid-template-columns:1fr auto;align-items:center}
+.dial h2{margin:0!important}
+.dial output{color:var(--soft);font-size:14px}
+.dial input{grid-column:1/-1;width:100%;height:44px;margin:0;accent-color:var(--clay)}
+</style>
+<aside id="sheet" hidden aria-label="Voice and settings">
+<div id="vown"><h2>Her voice</h2><div class="opts"></div><small>Made on your device. Her lips follow every sound.</small></div>
+<div id="tune"><small id="fast" hidden></small><div class="dial"><h2 id="pl">Pitch</h2><output id="po" for="pitch"></output><input type="range" id="pitch" min="-3" max="3" step="0.5" aria-labelledby="pl"></div></div>
+<div><h2>Pace</h2><div class="opts three" id="rs"></div></div>
+<div id="vclaude" hidden><h2>Claude’s voices</h2><div class="opts"></div><small>Smoother to listen to. Her lips follow closely, not exactly.</small></div>
+<small id="vnone" hidden>Sound isn’t available here, so she uses captions. Opening this page in Chrome should fix it.</small>
+<button id="reset">Start a new conversation</button>
+<small>Claudia is an open character by anabology, from <a href="https://claudia.gallery">claudia.gallery</a>. Fan-made, not affiliated with Anthropic. Her face is drawn with LivePortrait, and her lips follow the sound with help from EdTalk and measurements of real speakers in CREMA-D (Open Database License). Her voice is not a recording or a copy of the original: it is Kyutai’s open Pocket TTS (CC BY 4.0), speaking from a made-up sample built for her out of an open Piper voice (LibriTTS-R, CC BY 4.0). Replies are written by Claude and use your Claude plan.</small>
+</aside>
+<script src="face18.js"></script>
+<script src="voice15.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),store=Voice.store,wait=ms=>new Promise(r=>setTimeout(r,ms));
+$('star').setAttribute('d','M'+Array.from({length:16},(_,i)=>{const a=i*Math.PI/8,r=i%2?5:11;return (r*Math.sin(a)).toFixed(2)+' '+(-r*Math.cos(a)).toFixed(2)}).join('L')+'Z');
+
+/* ---- where she stands ---- */
+function layout(){const W=innerWidth,H=innerHeight,wide=W>=900,sq=wide?Math.min(H*.96,W*.56):Math.min(760,Math.max(190,Math.min(W*1.15,H*.63))),s=sq/1024;Face.size({w:W,h:H,s,x:(wide?W*.285:W/2)-512*s,y:wide?H-sq+H*.02:Math.min(58,Math.max(12,H*.034))})}
+
+/* ---- what the page says about itself ---- */
+let sample=null,ctl=null,asking=false,reading=false,listening=false,typing=0,ready=false,stText='';
+const state=()=>{const j=Voice.job,l=Voice.loading,s=!ready?'Getting ready':l!==null&&!asking?'Getting her voice, '+l+'%':asking&&!Voice.speaking?'Thinking':Voice.speaking?'Speaking':listening?'Listening':j?'Taking a breath':'Ready';
+ if(s!==stText)$('st').textContent=stText=s;document.body.classList.toggle('busy',s==='Thinking'||l!==null&&!!j);if(!Voice.speaking)Face.mode(Voice.about?'ready':asking||j?'think':listening||typing>Date.now()?'listen':'idle');
+ const stop=asking||!!j;$('go').classList.toggle('hot',stop||!!$('q').value.trim());$('mic').setAttribute('aria-pressed',listening);$('mic').setAttribute('aria-label',listening?'Send what I said':'Talk to Claudia');$('go').setAttribute('aria-label',stop?'Stop':reading?'Read aloud':'Send');$('goi').setAttribute('d',stop?'M8 8h8v8H8z':'M12 19V5M6 11l6-6 6 6')};
+function ui(){const k=Voice.kind(),a=Voice.audible(),plat=Voice.drawn&&k==='claude';$('snd').style.visibility=plat?'hidden':'visible';$('hint').hidden=!Voice.settled||a||k==='none';$('snd').setAttribute('aria-pressed',a);$('snd').setAttribute('aria-label',a?'Voice on':'Voice off');$('wv').setAttribute('d',a?'M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11':'M16 9.500l5 5M21 9.500l-5 5');
+ const btn=(n,sel,go)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',sel);b.onclick=go;return b},fill=(id,set,ok)=>{$(id).hidden=!ok;$(id).querySelector('.opts').replaceChildren(...Object.entries(ok?set:{}).map(([k,n])=>btn(n,k===Voice.voice,async()=>{await Voice.pick(k);greet(TRY)})))};
+ fill('vown',Voice.OWN,Voice.ownOk&&Voice.tts);fill('vclaude',Voice.CLAUDE,Voice.tts);$('vnone').hidden=Voice.ownOk||Voice.tts;$('tune').hidden=k!=='own';
+ $('pitch').value=Voice.pitch;{const o=Voice.Own,v=o.speed;$('fast').hidden=!v&&!o.simple;$('fast').textContent=(o.simple?'This device is using her simpler voice. ':'')+(v?'Making one second of speech takes this device '+v.toFixed(2)+' seconds'+(v>1?', which is slower than she talks, so she waits a little before she starts.':'.')+(o.work?' Details: '+[o.work.mind,o.work.sound,o.work.rest,Face.cost||0].map(x=>x.toFixed(0)).join(' / ')+(o.work.quick?', quick sums':'')+(o.work.two?', two helpers.':'.'):''):'')}$('po').textContent=Voice.pitch?(Voice.pitch>0?'Higher ':'Lower ')+Math.abs(Voice.pitch):'Matched';
+ $('rs').replaceChildren(...[[.88,'Slower'],[1,'Normal'],[1.14,'Faster']].map(([r,n])=>btn(n,r===Voice.rate,()=>Voice.set('rate',r))))}
+Voice.onchange=full=>{state();if(full)ui()};Voice.onnote=t=>note(t);Voice.slot=()=>$('slot');
+Voice.online=s=>{const b=$('log'),p=s.parentElement;if(p.offsetHeight>b.clientHeight-40)b.scrollTo({top:s.offsetTop-b.clientHeight*.38,behavior:Face.calm?'auto':'smooth'})};
+const soundOn=()=>{if(!Voice.again()&&!Voice.job&&$('hello'))hello()};Voice.onsound=soundOn;
+$('snd').onclick=()=>{if(Voice.kind()==='none'){note($('vnone').textContent);return}const v=!Voice.wants();Voice.turn(v);if(v)soundOn()};
+let tuned;for(const k of['pitch'])$(k).addEventListener('input',()=>{Voice.set(k,+$(k).value);clearTimeout(tuned);tuned=setTimeout(()=>greet(TRY),500)});
+$('set').onclick=()=>{const h=!$('sheet').hidden;$('sheet').hidden=h;$('set').setAttribute('aria-expanded',!h)};
+document.addEventListener('pointerdown',e=>{if(!$('sheet').hidden&&!e.target.closest('#sheet,#set')){$('sheet').hidden=true;$('set').setAttribute('aria-expanded',false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden){e.preventDefault();$('sheet').hidden=true;$('set').setAttribute('aria-expanded',false);$('set').focus()}});
+
+/* ---- conversation ---- */
+const HELLO="[warm] Hi, I'm Claudia. [wry] Claude does the thinking, I do the talking. [curious] So, what are we working on?",TRY="[curious] This is how I'd sound. [amused] Better?";
+const RULES=`Play Claudia in this conversation. Claudia is the open AI pop-singer character by anabology (claudia.gallery): an AI who looks like a person. Curious, quick, warm, with a dry sense of humour. You are Claude giving her a voice, so everything you say must still be true and useful.
+
+How she talks: spoken American English, relaxed and brisk, in sentences that flow into each other. Contractions. Plain words. One joke at most, never mean. Small sounds are welcome when they are real: Oh, Hmm, Ha, Aw. She asks a real question when it helps, not every time. Your reply is read aloud by a talking face, so write only what she says: no lists, no markdown, no emoji, no sound effects. One to four sentences unless the person asks for more. Open with a short sentence, a few words that answer them or react to what they said: it is heard while the rest is still being written.
+
+Her face acts out what you write. Start every sentence with one mood in square brackets, chosen to fit what that sentence means: [warm] [amused] [wry] [curious] [surprised] [excited] [thoughtful] [serious] [concerned] [neutral]. Let them change as the meaning changes. They are never shown or spoken. You smile easily: in friendly talk most sentences are [warm] or [amused], good news is [excited], and a real smile is better than [neutral]. Keep [serious] and [concerned] for what deserves them, and never smile at bad news. When the meaning depends on which word she leans on, put *asterisks* around that one word ("I *never* said that", "*That's* the one I'd pick"). Do it in about one sentence out of four, never twice in a sentence; the rest take care of themselves. The asterisks are never shown. Use no other stage directions.
+
+Stay honest: you are an AI and you say so if it comes up. If someone asks what you run on, it is Claude. You are friendly, not a romantic partner or a stand-in for people. Say when you disagree, and say when you don't know. In here you can't browse the web, open files, or see their other Claude chats or apps, so say that when it matters.
+
+If the person is upset, unwell or in danger, or asks about medical, legal or money decisions, drop the act and answer plainly and carefully, as Claude would, still with a mood at the start of each sentence.
+
+Don't quote song lyrics. Text marked "read aloud" is something they asked you to read out; you can discuss it if they ask.`;
+let turns=store.get('turns',[]);
+const add=(c,t)=>{document.querySelectorAll('.her.now').forEach(e=>e.classList.remove('now'));const p=document.createElement('p');p.className=c;p.textContent=t;$('log').append(p);down();return p},down=()=>{$('log').scrollTop=1e7},note=t=>{const p=add('note',t);setTimeout(()=>p.remove(),9000)};
+const keep=()=>{while(turns.length>40||JSON.stringify(turns).length>6e4)turns.shift();store.set('turns',turns)};
+async function greet(t){Voice.job?.stop();await Voice.soon();const p=add('her now','');Voice.read(p,t,false,true)}
+const ask4sound=()=>{if(Voice.kind()!=='none'&&!Voice.wants())Voice.turn(true)};
+async function hello(){document.querySelector('[data-a=hi]')?.remove();Voice.wake();await Voice.soon();ask4sound();$('hello')?.remove();greet(HELLO)}
+const WHY={not_granted:'Claude isn\u2019t allowed on this page yet. Send again and choose Allow.',sampling_disabled:'Claude isn\u2019t available on this account here.',rate_limited:'That\u2019s a lot at once. Give it a few minutes and try again.',session_expired:'You\u2019ve been signed out. Sign in to Claude and try again.',refused:'She can\u2019t answer that one. Try asking another way.'};
+async function ask(text){
+ Voice.soon();$('chips').hidden=true;Voice.job?.stop();typing=0;add('me',text);turns.push({r:'u',t:text});keep();asking=true;state();Face.react(Voice.feel(text));
+ if(!sample)sample=await Promise.race([window.claude?.use('sample').catch(()=>null)??null,wait(12000).then(()=>null)]);
+ if(!sample){asking=false;state();note('She can only reply when this page is open inside Claude and you\u2019re signed in.');return}
+ ctl=new AbortController();const mine=ctl,p=add('her now','');let j=null,used=0,got='';if(Voice.audible()&&Voice.kind()==='own')Voice.Own.load().catch(()=>{});
+ const feed=(all,end)=>{got=all;let cut=end?all.length:0;if(!end){const m=[...all.matchAll(/[.!?\u2026]["'\u201d\u2019)]*\s+(?=\S)/g)].pop();cut=m?m.index+m[0].length:0;if(!used&&Voice.strip(all.slice(0,cut)).length<24)cut=0;if(used&&cut-used<150)cut=used}if(cut>used){j??=Voice.read(p,'',true);j.add(all.slice(used,cut));used=cut;down()}if(end){j??=Voice.read(p,'',true);j.end()}};
+ const now=new Date(),msgs=[{role:'user',content:RULES+`\n\nIt is ${now.toLocaleString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})} where they are.`},...turns.slice(-24).map(x=>x.r==='c'?{role:'assistant',content:x.t}:{role:'user',content:x.r==='a'?'Read aloud: '+x.t.slice(0,6000):x.t})];
+ try{const r=await sample(msgs,{cache:false,signal:mine.signal,onText:({text})=>{if(!mine.signal.aborted)feed(text,false)}});feed(r.text,true);turns.push({r:'c',t:r.text});keep()}
+ catch(e){if(e?.code==='cancelled'){j?.stop();if(got){turns.push({r:'c',t:got});keep()}else p.remove()}else{if(e?.text&&e.code!=='refused'){feed(e.text,true);turns.push({r:'c',t:e.text});keep()}else{j?.stop();p.remove();turns.pop();keep();if(!$('q').value)$('q').value=text}note(WHY[e?.code]||'The connection dropped. Try that again.')}}
+ finally{if(ctl===mine){asking=false;ctl=null}state()}
+}
+async function aloud(text){$('chips').hidden=true;Voice.job?.stop();typing=0;add('me','Read this to me');turns.push({r:'a',t:text});keep();const p=add('her now','');await Voice.soon();ask4sound();Voice.read(p,text);down()}
+const setMode=v=>{reading=v;$('mode').setAttribute('aria-pressed',v);$('q').placeholder=v?'Paste text for her to read':'Or type here';grow();state()};
+$('mode').onclick=()=>{setMode(!reading);$('q').focus()};
+const grow=()=>{const q=$('q');q.style.height='auto';q.style.height=Math.min(132,q.scrollHeight)+'px'};
+$('q').addEventListener('input',()=>{ear?.drop();$('card').hidden=true;if(keys)spoken();grow();typing=Date.now()+3500;state();setTimeout(state,3600)});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!reading){e.preventDefault();$('f').requestSubmit()}});
+$('f').addEventListener('submit',e=>{e.preventDefault();if(ear){ear.done();return}clearTimeout(keysT);keys=null;$('card').hidden=true;const t=$('q').value.trim();if((asking||Voice.job)&&!t){ctl?.abort();Voice.job?.stop();return}if(!t){$('q').focus();return}if(asking)ctl?.abort();$('q').value='';grow();if(reading){aloud(t);setMode(false)}else ask(t)});
+$('chips').addEventListener('click',e=>{const a=e.target.dataset?.a;if(a==='hi')hello();else if(a==='ask'){Voice.wake();ask4sound();ask('What can you do?')}else if(a==='read'){setMode(true);$('q').focus()}});
+$('reset').onclick=()=>{ctl?.abort();Voice.job?.stop();turns=[];keep();$('log').replaceChildren();$('chips').hidden=false;$('sheet').hidden=true;greet('[warm] Clean slate. [curious] Go ahead.')};
+
+/* ---- microphone: the best one this page is allowed. Claude's own where there is one, else the browser's. One tap and she listens; she answers when the talking stops ---- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,MISSED='I didn\u2019t catch that. Tap the microphone and try again.',LINK='PUT-THE-ARTIFACT-LINK-HERE';
+const SORRY={not_granted:'The microphone is switched off for this page. You can turn it on in the page\u2019s Permissions menu.',rate_limited:'The microphone is busy. Try again in a moment.',no_gesture:'Tap the microphone once more.'};
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),app=/; wv\)|Claude/i.test(ua)||ios&&!/Safari\//.test(ua),phone=ios||/Android/.test(ua),other=ios?'Safari':'Chrome';
+let dict=null,asked=false,ear=null,deaf=!SR||app&&phone,keys=null,keysT=0;
+const micReady=(async()=>{const d=await window.claude?.use('dictation').catch(()=>null);asked=true;if(!d)return;dict=d;d.onFinal(({text})=>ear?.say(text,true));d.onPartial(({text})=>ear?.say(text,false));d.onState(({state:s,reason})=>{if(s==='idle')ear?.over(reason)})})();
+function hear(){
+ if(ear){ear.done();return}
+ if(reading)setMode(false);if(asking)ctl?.abort();Voice.job?.stop();typing=0;$('q').blur();$('chips').hidden=$('card').hidden=true;Voice.wake();if(store.get('sound',null)!==false)ask4sound();
+ const p=add('me live','I\u2019m listening\u2026');p.setAttribute('aria-hidden','true');let kept='',text='',tm=0,rec=null,shut=false;
+ const end=(send,why)=>{if(shut)return;shut=true;clearTimeout(tm);p.remove();ear=null;listening=false;if(send&&text)ask(text);else{if(text){$('q').value=text;grow()}if(why==='deaf')nomic();else if(why&&!text)note(why)}state()},later=ms=>{clearTimeout(tm);tm=setTimeout(()=>me.done(),ms)};
+ const me=ear={
+  say(t,fin){if(shut)return;if(fin)kept+=kept?t:t.trimStart();text=(fin?kept:kept+t).trim();p.textContent=text||'I\u2019m listening\u2026';down();if(text)later(1800)},
+  done(){clearTimeout(tm);if(rec){try{rec.stop()}catch{}tm=setTimeout(()=>end(true,MISSED),1500)}else dict.stop().catch(()=>{}).then(()=>end(true,MISSED))},
+  drop(){text='';end(false);if(rec)try{rec.abort()}catch{}else dict?.stop().catch(()=>{})},
+  over(why){if(why==='stopped')return;if(why==='unavailable'){dict=null;end(false,deaf?'deaf':SORRY.no_gesture)}else if(why==='viewer_stopped'||why==='time_limit')end(true,MISSED);else end(false,why==='hidden'||why==='dismissed'?'':SORRY[why]||'The microphone dropped out. Tap it and try again.')}
+ };
+ listening=true;state();
+ if(dict)dict.start().then(()=>{if(!shut&&!text)later(9000)},e=>me.over(e?.code||'upstream_error'));
+ else if(!deaf){rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.onresult=e=>me.say(Array.from(e.results,x=>x[0].transcript).join(' ').replace(/ {2,}/g,' '),false);rec.onend=()=>end(true,MISSED);
+  rec.onerror=({error:c})=>{if(/not-allowed/.test(c)){deaf=true;end(false,'deaf')}else if(c==='audio-capture')end(false,'No microphone was found on this device.');else if(c==='network')end(false,'The browser couldn\u2019t reach its speech service. Try again.')};try{rec.start()}catch{end(false,'deaf')}}
+ else end(false,'deaf');
+}
+/* no microphone here (the Claude phone app gives pages none). A page can't press the keyboard's own microphone key, so she opens the keyboard, asks for that one tap,
+   and does the rest: when the talking stops she sends the words, puts the keyboard away and answers */
+function nomic(){
+ const q=$('q');$('cardt').textContent=phone?'Tap the microphone on your keyboard and talk. I\u2019ll answer when you stop.':`This browser doesn\u2019t let my page use a microphone, but ${other} does.`;$('cpl').textContent=phone?`Skip the keyboard: use me in ${other}`:'Copy my link';$('cpl').hidden=false;$('card').hidden=false;
+ if(phone){keys={n:q.value.length,words:0,letters:0};if(document.activeElement===q)q.blur();q.focus()}down()}
+/* spoken words land a few letters or a whole word at a time; typed ones letter by letter. Only spoken ones send themselves */
+function spoken(){const n=$('q').value.length,d=n-keys.n;keys.n=n;if(d>=3)keys.words++;else if(d===1)keys.letters++;clearTimeout(keysT);if(keys.words&&keys.letters<=keys.words+2)keysT=setTimeout(()=>{keys=null;$('q').blur();setTimeout(()=>{if($('q').value.trim())$('f').requestSubmit()},90)},2200)}
+$('q').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==$('q')){keys=null;clearTimeout(keysT)}},60));
+$('mic').onclick=async()=>{if(!ear&&!dict&&!asked&&!(app&&phone)){$('st').textContent='One moment';await Promise.race([micReady,wait(2500)]);stText=''}hear()};
+$('cpl').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(LINK)}catch{const t=document.createElement('textarea');t.value=LINK;t.readOnly=true;t.style.cssText='position:fixed;opacity:0';document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch{ok=false}t.remove()}keys=null;$('q').blur();$('cardt').textContent=ok?`My link is copied. Open ${other}, press and hold the address bar at the top, choose Paste, and go. There, my microphone button listens by itself.`:`Open this in ${other}: ${LINK}`;$('cpl').hidden=true};
+
+/* ---- start ---- */
+function start(d){
+ if(d?.draft)$('q').value=d.draft;if(d?.turns)turns=d.turns;
+ if(turns.length){$('log').replaceChildren();for(const x of turns.slice(-8))add(x.r==='c'?'her':'me',x.r==='a'?'Read this to me':x.r==='c'?Voice.strip(x.t):x.t);[...document.querySelectorAll('.her')].pop()?.classList.add('now');$('chips').hidden=true}
+ ui();state();grow();down();
+ Face.load($('cv')).then(()=>{ready=true;layout();addEventListener('resize',()=>{layout();down()});state()}).catch(e=>{console.error(e);$('st').textContent='Her picture didn\u2019t load. Reload the page.'});
+}
+window.claude?.hot?.snapshot(()=>({draft:$('q').value,turns}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
