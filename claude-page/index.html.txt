@@ -68,6 +68,8 @@ form .ic{background:none}
 #go.hot{background:var(--ink);color:#1c0c04}
 #mic{width:56px;height:56px;border:0;border-radius:50%;background:var(--clay);color:#1c0c04;display:grid;place-items:center;flex:none}
 #mic svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mic{transition:box-shadow .3s}
+.chat #mic{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--clay)}
 #mic[aria-pressed=true]{animation:ring 1.3s ease-out infinite}
 @keyframes ring{from{box-shadow:0 0 0 0 #ff9a68b0}to{box-shadow:0 0 0 20px #ff9a6800}}
 .me.live{max-width:94%;font-size:19px;line-height:1.4;color:var(--ink)}
@@ -127,9 +129,10 @@ function layout(){const W=innerWidth,H=innerHeight,wide=W>=900,sq=wide?Math.min(
 
 /* ---- what the page says about itself ---- */
 let sample=null,ctl=null,asking=false,reading=false,listening=false,typing=0,ready=false,stText='';
-const state=()=>{const j=Voice.job,l=Voice.loading,s=!ready?'Getting ready':l!==null&&!asking?'Getting her voice, '+l+'%':asking&&!Voice.speaking?'Thinking':Voice.speaking?'Speaking':listening?'Listening':j?'Taking a breath':'Ready';
+const state=()=>{const j=Voice.job,l=Voice.loading,s=!ready?'Getting ready':l!==null&&!asking?'Getting her voice, '+l+'%':asking&&!Voice.speaking?'Thinking':Voice.speaking?'Speaking':listening?(byKeys?'Your turn':'Listening'):j?'Taking a breath':'Ready';
  if(s!==stText)$('st').textContent=stText=s;document.body.classList.toggle('busy',s==='Thinking'||l!==null&&!!j);if(!Voice.speaking)Face.mode(Voice.about?'ready':asking||j?'think':listening||typing>Date.now()?'listen':'idle');
- const stop=asking||!!j;$('go').classList.toggle('hot',stop||!!$('q').value.trim());$('mic').setAttribute('aria-pressed',listening);$('mic').setAttribute('aria-label',listening?'Send what I said':'Talk to Claudia');$('go').setAttribute('aria-label',stop?'Stop':reading?'Read aloud':'Send');$('goi').setAttribute('d',stop?'M8 8h8v8H8z':'M12 19V5M6 11l6-6 6 6')};
+ const stop=asking||!!j;$('go').classList.toggle('hot',stop||!!$('q').value.trim());$('mic').setAttribute('aria-pressed',listening);$('mic').setAttribute('aria-label',listening?'Send what I said, or finish':chat?'Interrupt and talk':'Talk to Claudia');document.body.classList.toggle('chat',chat);$('go').setAttribute('aria-label',stop?'Stop':reading?'Read aloud':'Send');$('goi').setAttribute('d',stop?'M8 8h8v8H8z':'M12 19V5M6 11l6-6 6 6');
+ if(chat&&!listening&&!asking&&!j&&!again)again=setTimeout(()=>{again=0;if(chat&&!listening&&!asking&&!Voice.job)hear(true)},450)};
 function ui(){const k=Voice.kind(),a=Voice.audible(),plat=Voice.drawn&&k==='claude';$('snd').style.visibility=plat?'hidden':'visible';$('hint').hidden=!Voice.settled||a||k==='none';$('snd').setAttribute('aria-pressed',a);$('snd').setAttribute('aria-label',a?'Voice on':'Voice off');$('wv').setAttribute('d',a?'M15.5 9a4.2 4.2 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11':'M16 9.500l5 5M21 9.500l-5 5');
  const btn=(n,sel,go)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',sel);b.onclick=go;return b},fill=(id,set,ok)=>{$(id).hidden=!ok;$(id).querySelector('.opts').replaceChildren(...Object.entries(ok?set:{}).map(([k,n])=>btn(n,k===Voice.voice,async()=>{await Voice.pick(k);greet(TRY)})))};
  fill('vown',Voice.OWN,Voice.ownOk&&Voice.tts);fill('vclaude',Voice.CLAUDE,Voice.tts);$('vnone').hidden=Voice.ownOk||Voice.tts;$('tune').hidden=k!=='own';
@@ -179,45 +182,73 @@ async function aloud(text){$('chips').hidden=true;Voice.job?.stop();typing=0;add
 const setMode=v=>{reading=v;$('mode').setAttribute('aria-pressed',v);$('q').placeholder=v?'Paste text for her to read':'Or type here';grow();state()};
 $('mode').onclick=()=>{setMode(!reading);$('q').focus()};
 const grow=()=>{const q=$('q');q.style.height='auto';q.style.height=Math.min(132,q.scrollHeight)+'px'};
-$('q').addEventListener('input',()=>{ear?.drop();$('card').hidden=true;if(keys)spoken();grow();typing=Date.now()+3500;state();setTimeout(state,3600)});
-$('q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!reading){e.preventDefault();$('f').requestSubmit()}});
-$('f').addEventListener('submit',e=>{e.preventDefault();if(ear){ear.done();return}clearTimeout(keysT);keys=null;$('card').hidden=true;const t=$('q').value.trim();if((asking||Voice.job)&&!t){ctl?.abort();Voice.job?.stop();return}if(!t){$('q').focus();return}if(asking)ctl?.abort();$('q').value='';grow();if(reading){aloud(t);setMode(false)}else ask(t)});
+const enter=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!reading){e.preventDefault();$('f').requestSubmit()}};
+$('f').addEventListener('submit',e=>{e.preventDefault();if(byKeys&&$('q').value.trim()){sendKeys();return}if(ear?.text()){ear.done();return}$('card').hidden=true;const t=$('q').value.trim();if(chat&&t)quit();if((asking||Voice.job)&&!t){ctl?.abort();Voice.job?.stop();return}if(!t){$('q').focus();return}if(asking)ctl?.abort();$('q').value='';grow();if(reading){aloud(t);setMode(false)}else ask(t)});
 $('chips').addEventListener('click',e=>{const a=e.target.dataset?.a;if(a==='hi')hello();else if(a==='ask'){Voice.wake();ask4sound();ask('What can you do?')}else if(a==='read'){setMode(true);$('q').focus()}});
 $('reset').onclick=()=>{ctl?.abort();Voice.job?.stop();turns=[];keep();$('log').replaceChildren();$('chips').hidden=false;$('sheet').hidden=true;greet('[warm] Clean slate. [curious] Go ahead.')};
 
-/* ---- microphone: the best one this page is allowed. Claude's own where there is one, else the browser's. One tap and she listens; she answers when the talking stops ---- */
+/* ---- microphone: the best one this page is allowed. Claude's own where there is one, else the browser's, else the keyboard's.
+   One tap starts a conversation: she listens, answers when the talking stops, and listens again, until the microphone is tapped once more or nobody has spoken for a while ---- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,MISSED='I didn\u2019t catch that. Tap the microphone and try again.',LINK='PUT-THE-ARTIFACT-LINK-HERE';
-const SORRY={not_granted:'The microphone is switched off for this page. You can turn it on in the page\u2019s Permissions menu.',rate_limited:'The microphone is busy. Try again in a moment.',no_gesture:'Tap the microphone once more.'};
-const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),app=/; wv\)|Claude/i.test(ua)||ios&&!/Safari\//.test(ua),phone=ios||/Android/.test(ua),other=ios?'Safari':'Chrome';
-let dict=null,asked=false,ear=null,deaf=!SR||app&&phone,keys=null,keysT=0;
-const micReady=(async()=>{const d=await window.claude?.use('dictation').catch(()=>null);asked=true;if(!d)return;dict=d;d.onFinal(({text})=>ear?.say(text,true));d.onPartial(({text})=>ear?.say(text,false));d.onState(({state:s,reason})=>{if(s==='idle')ear?.over(reason)})})();
-function hear(){
- if(ear){ear.done();return}
- if(reading)setMode(false);if(asking)ctl?.abort();Voice.job?.stop();typing=0;$('q').blur();$('chips').hidden=$('card').hidden=true;Voice.wake();if(store.get('sound',null)!==false)ask4sound();
- const p=add('me live','I\u2019m listening\u2026');p.setAttribute('aria-hidden','true');let kept='',text='',tm=0,rec=null,shut=false;
- const end=(send,why)=>{if(shut)return;shut=true;clearTimeout(tm);p.remove();ear=null;listening=false;if(send&&text)ask(text);else{if(text){$('q').value=text;grow()}if(why==='deaf')nomic();else if(why&&!text)note(why)}state()},later=ms=>{clearTimeout(tm);tm=setTimeout(()=>me.done(),ms)};
- const me=ear={
-  say(t,fin){if(shut)return;if(fin)kept+=kept?t:t.trimStart();text=(fin?kept:kept+t).trim();p.textContent=text||'I\u2019m listening\u2026';down();if(text)later(1800)},
-  done(){clearTimeout(tm);if(rec){try{rec.stop()}catch{}tm=setTimeout(()=>end(true,MISSED),1500)}else dict.stop().catch(()=>{}).then(()=>end(true,MISSED))},
-  drop(){text='';end(false);if(rec)try{rec.abort()}catch{}else dict?.stop().catch(()=>{})},
-  over(why){if(why==='stopped')return;if(why==='unavailable'){dict=null;end(false,deaf?'deaf':SORRY.no_gesture)}else if(why==='viewer_stopped'||why==='time_limit')end(true,MISSED);else end(false,why==='hidden'||why==='dismissed'?'':SORRY[why]||'The microphone dropped out. Tap it and try again.')}
+const SORRY={not_granted:'The microphone is switched off for this page. You can turn it on in the page\u2019s Permissions menu.',rate_limited:'The microphone is busy. Try again in a moment.',no_gesture:'Tap the microphone to go on.'};
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua),app=/; wv\)|Claude/i.test(ua)||ios&&!/Safari\//.test(ua),phone=ios||/Android/.test(ua),other=ios?'Safari':'Chrome',high=()=>window.visualViewport?.height||innerHeight;
+var chat=false,again=0,byKeys=false;let dict=null,asked=false,ear=null,deaf=!SR||app&&phone,told=false,keys=null,keysT=0,low=0; // low: how much of the screen is left while the keyboard is up
+const micReady=(async()=>{const d=await window.claude?.use('dictation').catch(()=>null);asked=true;if(!d)return;dict=d;d.onFinal(({text})=>ear?.say(text,true));d.onPartial(({text})=>ear?.say(text,false));d.onState(({state:s,reason})=>{if(s!=='idle')return;if(ear)ear.over(reason);else if(chat&&!byKeys){chat=false;state()}})})();
+/* the microphone stays open while she talks, so her own voice can come back in: take out what she has just said */
+const bare=x=>x.toLowerCase().replace(/[^\p{L}\p{N}']/gu,'');
+function unecho(t,soon){const w=t.trim().split(/\s+/).filter(Boolean),said=' '+([...document.querySelectorAll('.her')].pop()?.textContent||'').split(/\s+/).map(bare).filter(Boolean).join(' ')+' ',has=a=>said.includes(' '+a.map(bare).filter(Boolean).join(' ')+' ');let k=0;for(let i=w.length;i>2;i--)if(has(w.slice(0,i))){k=i;break}
+ const r=w.slice(k);if(soon&&r.length>1){let hit=0;for(let i=1;i<r.length;i++)if(has(r.slice(i-1,i+1)))hit++;if(hit/(r.length-1)>.6)return''}return r.join(' ')}
+function quit(why){chat=false;clearTimeout(again);again=0;ear?.drop();if(dict?.active())dict.stop().catch(()=>{});if(byKeys){byKeys=false;keys=null;clearTimeout(keysT);listening=false;$('q').placeholder='Or type here';$('q').blur()}$('card').hidden=true;if(why)note(why);state()}
+function hear(auto){
+ const on=chat;
+ if(!auto){
+  if(ear){if(ear.text())ear.done();else quit();return}
+  if(byKeys){if(asking||Voice.job){if(asking)ctl?.abort();Voice.job?.stop();state()}else if($('q').value.trim())sendKeys();else quit();return}
+  chat=true;if(reading)setMode(false);if(asking)ctl?.abort();Voice.job?.stop();typing=0;$('q').blur();$('chips').hidden=$('card').hidden=true;Voice.wake();if(store.get('sound',null)!==false)ask4sound();
+ }
+ if(!dict&&deaf){nomic(auto);return}
+ const t0=performance.now();let p=null,kept='',text='',tm=0,rec=null,shut=false,first=auto||on;
+ const line=()=>{if(!p){p=add('me live','');p.setAttribute('aria-hidden','true')}p.textContent=text||(told?'I\u2019m listening\u2026':'I\u2019m listening. Let\u2019s keep talking, and tap the microphone again when you\u2019re done.');down()};
+ const end=(send,why)=>{if(shut)return;shut=true;clearTimeout(tm);p?.remove();ear=null;listening=false;if(send&&text){told=true;ask(text)}else{if(text){$('q').value=text;grow()}if(why==='deaf')nomic();else if(why&&!text)note(why)}state()},later=ms=>{clearTimeout(tm);tm=setTimeout(()=>me.done(),ms)};
+ const me=ear={text:()=>text,
+  say(t,fin){if(shut)return;const s=first?unecho(t,performance.now()-t0<1600):t;if(fin){if(t.trim())first=false;kept+=(kept&&s&&!/^\s/.test(s)?' ':'')+(kept?s:s.trimStart())}text=(fin?kept:kept+(kept&&s&&!/^\s/.test(s)?' ':'')+s).trim();if(text){line();later(1800)}},
+  done(){clearTimeout(tm);if(!text)return quit(auto?'I\u2019ve stopped listening. Tap the microphone when you want me.':MISSED);if(rec){try{rec.stop()}catch{}tm=setTimeout(()=>end(true),1200)}else end(true)},
+  drop(){text='';end(false);if(rec)try{rec.abort()}catch{}},
+  over(why){if(why==='stopped')return;chat=false;if(why==='unavailable'){dict=null;end(false,deaf?'deaf':SORRY.no_gesture)}else if(why==='viewer_stopped'||why==='time_limit')end(true);else end(false,why==='hidden'||why==='dismissed'?'':SORRY[why]||'The microphone dropped out. Tap it and try again.')}
  };
- listening=true;state();
- if(dict)dict.start().then(()=>{if(!shut&&!text)later(9000)},e=>me.over(e?.code||'upstream_error'));
- else if(!deaf){rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.onresult=e=>me.say(Array.from(e.results,x=>x[0].transcript).join(' ').replace(/ {2,}/g,' '),false);rec.onend=()=>end(true,MISSED);
-  rec.onerror=({error:c})=>{if(/not-allowed/.test(c)){deaf=true;end(false,'deaf')}else if(c==='audio-capture')end(false,'No microphone was found on this device.');else if(c==='network')end(false,'The browser couldn\u2019t reach its speech service. Try again.')};try{rec.start()}catch{end(false,'deaf')}}
- else end(false,'deaf');
+ listening=true;if(!auto)line();state();
+ if(dict){if(dict.active())later(auto?120000:12000);else dict.start().then(()=>{if(!shut&&!text)later(auto?120000:12000)},e=>me.over(e?.code||'upstream_error'))}
+ else(function go(){
+  rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.onresult=e=>me.say(Array.from(e.results,x=>x[0].transcript).join(' ').replace(/ {2,}/g,' '),false);
+  rec.onend=()=>{if(shut)return;if(text)end(true);else if(auto&&!phone&&performance.now()-t0<60000)go();else me.done()}; // a phone chimes every time it starts to listen, so there one quiet spell ends the conversation
+  rec.onerror=({error:c})=>{if(/not-allowed/.test(c)){if(auto){chat=false;end(false,SORRY.no_gesture)}else{deaf=true;end(false,'deaf')}}else if(c==='audio-capture'||c==='network'){chat=false;end(false,c==='network'?'The browser couldn\u2019t reach its speech service. Try again.':'No microphone was found on this device.')}};
+  try{rec.start()}catch{chat=false;end(false,auto?SORRY.no_gesture:'deaf')}
+ })();
 }
-/* no microphone here (the Claude phone app gives pages none). A page can't press the keyboard's own microphone key, so she opens the keyboard, asks for that one tap,
-   and does the rest: when the talking stops she sends the words, puts the keyboard away and answers */
-function nomic(){
- const q=$('q');$('cardt').textContent=phone?'Tap the microphone on your keyboard and talk. I\u2019ll answer when you stop.':`This browser doesn\u2019t let my page use a microphone, but ${other} does.`;$('cpl').textContent=phone?`Skip the keyboard: use me in ${other}`:'Copy my link';$('cpl').hidden=false;$('card').hidden=false;
- if(phone){keys={n:q.value.length,words:0,letters:0};if(document.activeElement===q)q.blur();q.focus()}down()}
+/* No microphone here (the Claude phone app gives pages none). A page can't press the keyboard's own microphone key, so she opens the keyboard and asks for that,
+   then does the rest: when the talking stops she sends the words and answers, and the keyboard's voice typing stays open for the next turn */
+function nomic(auto){
+ if(!phone){chat=false;$('cardt').textContent=`This browser doesn\u2019t let my page use a microphone, but ${other} does.`;$('cpl').textContent='Copy my link';$('cpl').hidden=$('card').hidden=false;state();down();return}
+ if(auto&&high()>low+120){quit();return} // the keyboard was put away: the conversation is over
+ const q=$('q');byKeys=chat=listening=true;keys={n:0,words:0,letters:0,mine:true,auto,at:performance.now()};
+ if(auto){q.placeholder='Your turn';if(document.activeElement!==q)q.focus({preventScroll:true})}
+ else{$('cardt').textContent='Tap the microphone on your keyboard and talk. I\u2019ll answer when you stop, and we can go on like that.';$('cpl').textContent=`Skip the keyboard: use me in ${other}`;$('cpl').hidden=$('card').hidden=false;keys.n=q.value.length;if(document.activeElement===q)q.blur();q.focus()}
+ state();down();
+}
 /* spoken words land a few letters or a whole word at a time; typed ones letter by letter. Only spoken ones send themselves */
-function spoken(){const n=$('q').value.length,d=n-keys.n;keys.n=n;if(d>=3)keys.words++;else if(d===1)keys.letters++;clearTimeout(keysT);if(keys.words&&keys.letters<=keys.words+2)keysT=setTimeout(()=>{keys=null;$('q').blur();setTimeout(()=>{if($('q').value.trim())$('f').requestSubmit()},90)},2200)}
-$('q').addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==$('q')){keys=null;clearTimeout(keysT)}},60));
+function typed(){
+ const q=$('q'),n=q.value.length;$('card').hidden=true;
+ if(byKeys){const d=n-keys.n;keys.n=n;low=high();if(!keys.mine){if(d>2){q.value='';keys.n=0}grow();return} // the keyboard is hearing her, not them
+  if(d>2)keys.words++;else if(d===1)keys.letters++;clearTimeout(keysT);if(keys.words&&keys.letters<=keys.words+2)keysT=setTimeout(sendKeys,2200)}
+ else if(chat)quit();
+ grow();typing=Date.now()+3500;state();setTimeout(state,3600);
+}
+function sendKeys(){clearTimeout(keysT);const q=$('q'),t=(keys.auto?unecho(q.value,performance.now()-keys.at<4000):q.value).trim();q.value='';keys.n=0;grow();if(!t)return;keys.mine=false;listening=false;told=true;q.placeholder='Or type here';ask(t)}
+$('q').addEventListener('input',typed);$('q').addEventListener('keydown',enter);$('q').addEventListener('blur',()=>setTimeout(()=>{if(byKeys&&document.activeElement!==$('q'))quit()},80));
+for(const b of['mic','go'])$(b).addEventListener('mousedown',e=>{if(byKeys)e.preventDefault()}); // tapping these keeps the keyboard open
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&chat)quit()});
 $('mic').onclick=async()=>{if(!ear&&!dict&&!asked&&!(app&&phone)){$('st').textContent='One moment';await Promise.race([micReady,wait(2500)]);stText=''}hear()};
-$('cpl').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(LINK)}catch{const t=document.createElement('textarea');t.value=LINK;t.readOnly=true;t.style.cssText='position:fixed;opacity:0';document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch{ok=false}t.remove()}keys=null;$('q').blur();$('cardt').textContent=ok?`My link is copied. Open ${other}, press and hold the address bar at the top, choose Paste, and go. There, my microphone button listens by itself.`:`Open this in ${other}: ${LINK}`;$('cpl').hidden=true};
+$('cpl').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(LINK)}catch{const t=document.createElement('textarea');t.value=LINK;t.readOnly=true;t.style.cssText='position:fixed;opacity:0';document.body.append(t);t.select();try{ok=document.execCommand('copy')}catch{ok=false}t.remove()}if(chat)quit();$('cardt').textContent=ok?`My link is copied. Open ${other}, press and hold the address bar at the top, choose Paste, and go. There, one tap on my microphone is enough for a whole conversation.`:`Open this in ${other}: ${LINK}`;$('cpl').hidden=true;$('card').hidden=false};
 
 /* ---- start ---- */
 function start(d){

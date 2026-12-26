@@ -12,7 +12,8 @@ If you are Claude, or anyone else building with her: read this page before openi
   // a small box in the corner: a still picture until somebody taps her. She can be dragged, and hidden with ×
   const claudia = Claudia.float({
     say: '[warm] Saturday looks busy. Bring extra stock.',        // what she says when tapped: a text, or a function that returns one (it may be async)
-    talk: async said => answerTo(said),                           // optional: adds a microphone button. Gets the person's words, returns what she should answer
+    talk: async said => answerTo(said),                           // optional: adds a microphone button. Gets the person's words, returns what she should answer.
+                                                                  // One tap starts a conversation: after every answer she listens again, until a tap or a silence ends it
   });
 </script>
 ```
@@ -25,7 +26,7 @@ button.onclick = () => claudia.say('Hello there!', 'warm');       // a promise: 
 mic.onclick = async () => { const said = await claudia.hear(); if (said) { claudia.think(); const a = await answerTo(said); claudia.think(false); claudia.say(a); } };
 ```
 
-`float` also takes `corner` ('left'/'right'), `bottom`, `edge`, `size` (width in pixels), `tip`, `mood`, `lang`, `onstate(state, percent)`, `onnote(text)`, `onhide()`. Methods: `say`, `stop`, `hear`, `heard` (stop listening now), `listen`, `think`, `react(text)` (her face answers what was said), `load` (fetch everything early), `wake` (call it in the tap when the words come later), `hide`, `unhide`, `muted`, `state`, `moods`.
+`float` also takes `once: true` (one question for each tap, no conversation), `corner` ('left'/'right'), `bottom`, `edge`, `size` (width in pixels), `tip`, `mood`, `lang`, `onstate(state, percent)`, `onnote(text)`, `onhide()`. Methods: `say`, `stop`, `hear`, `heard` (stop listening now), `listen`, `think`, `react(text)` (her face answers what was said), `load` (fetch everything early), `wake` (call it in the tap when the words come later), `hide`, `unhide`, `muted`, `state`, `moods`.
 
 **Moods:** neutral, warm, amused, wry, curious, surprised, serious, concerned, thoughtful, excited. Put them in the text, one before each sentence: `[curious] What's new?` They shape voice and face and are never shown or read out. Without them she guesses from the words. `*stars*` around one word make her lean on it.
 
@@ -52,15 +53,15 @@ Keep web pages out of this repository, files only. The French Market calendar ca
 
 ## Talking to her
 
-`hear()` takes the best way each browser has, so the same code works for everyone:
+`hear()` takes the best way each browser has, so the same code works for everyone. With `talk`, the conversation goes on by itself in every one of them:
 
 | Where | What happens |
 |---|---|
-| Chrome, Edge, Samsung Internet, Safari (Mac, iPhone, iPad) | One tap, then talk. She answers when the talking stops. Free, nothing to download. The browser sends the sound to its maker (Google, Microsoft or Apple) to turn it into text: tell people so. |
-| Phones without that (Firefox, apps on an iPhone's Home Screen, pages inside other apps) | A box opens the keyboard. They tap the keyboard's microphone and talk. The words send themselves. |
+| Chrome, Edge, Samsung Internet, Safari (Mac, iPhone, iPad) | One tap, then talk. She answers when the talking stops, then listens again: 10 seconds on a phone (it chimes each time it starts to listen), 45 on a computer. Free, nothing to download. The browser sends the sound to its maker (Google, Microsoft or Apple) to turn it into text: tell people so. |
+| Phones without that (Firefox, apps on an iPhone's Home Screen, pages inside other apps) | A box opens the keyboard. They tap the keyboard's microphone and talk. The words send themselves. The box, and with it the keyboard's voice typing, stays open for the next turn, and she moves up above it. |
 | Computers without that | The same box, with how to start the computer's own dictation. Typing works too. |
 
-A page can't press the keyboard's microphone key itself. In a Claude artifact, use Claude's own dictation first where there is one: `claude-page/` shows how.
+A page can't press the keyboard's microphone key itself. In your own loop use `claudia.hear({ auto: true, keep: true })` after the first turn, and `claudia.stop()` at the end. In a Claude artifact, use Claude's own dictation first where there is one: `claude-page/` shows how.
 
 **Who does the thinking?** She only speaks. In a Claude artifact, use `claude.use("sample")` (each viewer's own Claude plan). Outside Claude, `talk()` must ask a small server that holds the key: **never put an API key in the page.** Her character is in `RULES` in `claude-page/index.html.txt`; ask for moods in brackets and short, speakable answers without lists or links.
 

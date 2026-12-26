@@ -535,7 +535,7 @@ button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-colo
       const job = Voice.read(words, mood && Face.MOODS.includes(mood) && !/^\s*\[/.test(text) ? `[${mood}] ${text}` : text); changed(); if (!job.dead) await new Promise(ok => { waiting = { job, ok }; });
       return me !== turn ? 'stopped' : job.mode === 'own' ? 'spoken' : 'captions';
     },
-    stop() { turn++; busy = false; mode = 'idle'; ears?.abort(); Voice.job?.stop(); changed(); },
+    stop() { turn++; busy = false; mode = 'idle'; ears?.abort(); pen?.close(); Voice.job?.stop(); changed(); },
     /* call this inside a tap when the words come later (iPhones only allow sound that starts from a tap) */
     wake() { if (!muted) Voice.wake(); },
     listen(on = true) { mode = on ? 'listening' : 'idle'; load(); changed(); }, think(on = true) { mode = on ? 'thinking' : 'idle'; load(); changed(); },
@@ -543,7 +543,7 @@ button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-colo
        1. its own speech recognition (Chrome, Edge, Safari, Samsung): one tap, nothing to download, needs the internet;
        2. on phones without it (Firefox, some apps): a small box opens the keyboard, they tap the keyboard's microphone, and the words send themselves;
        3. on computers without it: the same box, for the computer's own dictation or typing. */
-    hear(o = {}) { her.stop(); her.wake(); her.load().catch(() => { }); return own ? listen(o) : write(o); }, heard() { ears?.stop(); }, // heard(): they're done, don't wait for the pause
+    hear(o = {}) { if (!o.auto) her.stop(); her.wake(); her.load().catch(() => { }); return own ? listen(o) : write(o); }, heard() { ears?.stop(); }, // heard(): they're done, don't wait for the pause
     react(text) { awake(); Face.react(Voice.feel(String(text))); drowse(); }, // her face answers what somebody just said
     load() { load(); return opts.light ? Promise.resolve() : Voice.Own.load(); }, // fetch everything ahead of time
     /* recordings made ahead with tools/record.py: she says these lines without needing her voice files */
@@ -553,24 +553,38 @@ button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-colo
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, UA = navigator.userAgent, APPLE = /iPhone|iPad|iPod/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1, PHONE = APPLE || /Android/.test(UA);
   let own = !!SR && !/; wv\)/.test(UA) && !(APPLE && (navigator.standalone || !/Safari\//.test(UA))); // pages inside other apps, or on an iPhone's Home Screen, aren't given a microphone
   const listen = o => new Promise(ok => {
-    const r = new SR(); let said = '', tm = 0, over = false; const end = () => { if (over) return; over = true; clearTimeout(tm); if (ears === me) ears = null; if (mode === 'listening') mode = 'idle'; changed(); ok(said); };
-    const me = ears = { stop() { clearTimeout(tm); tm = setTimeout(end, 1500); try { r.stop(); } catch { } }, abort() { said = ''; try { r.abort(); } catch { } end(); } }, wait = ms => { clearTimeout(tm); tm = setTimeout(() => me.stop(), ms); };
-    r.lang = o.lang || navigator.language || 'en-US'; r.interimResults = true; r.onresult = e => { if (over) return; said = Array.from(e.results, x => x[0].transcript).join(' ').replace(/ {2,}/g, ' ').trim(); o.onwords?.(said); wait(1800); }; r.onend = end;
-    r.onerror = e => { if (over || !/not-allowed|network|audio-capture|language/.test(e.error)) return; own = false; over = true; clearTimeout(tm); if (ears === me) ears = null; write(o, true).then(ok); }; // it can't listen after all (or was told not to): the box, from now on
-    mode = 'listening'; changed(); wait(10000); try { r.start(); } catch { own = false; over = true; clearTimeout(tm); ears = null; write(o).then(ok); }
+    let r = null, said = '', tm = 0, over = false; const until = performance.now() + (o.auto && !PHONE ? 45000 : 10000), end = () => { if (over) return; over = true; clearTimeout(tm); if (ears === me) ears = null; if (mode === 'listening') mode = 'idle'; changed(); ok(said); };
+    const me = ears = { words: () => said, stop() { clearTimeout(tm); tm = setTimeout(end, 1500); try { r.stop(); } catch { } }, abort() { said = ''; end(); try { r.abort(); } catch { } } }, wait = ms => { clearTimeout(tm); tm = setTimeout(() => me.stop(), ms); };
+    const box = late => { own = false; over = true; clearTimeout(tm); if (ears === me) ears = null; write(o, late).then(ok); }; // it can't listen after all (or was told not to): the box, from now on
+    const go = () => {
+      r = new SR(); r.lang = o.lang || navigator.language || 'en-US'; r.interimResults = true; r.onresult = e => { if (over) return; said = Array.from(e.results, x => x[0].transcript).join(' ').replace(/ {2,}/g, ' ').trim(); if (said) { o.onwords?.(said); wait(1800); } };
+      r.onend = () => { if (!over && !said && o.auto && !PHONE && performance.now() < until - 500) go(); else end(); }; // a phone chimes whenever it starts to listen, so there one quiet spell is enough
+      r.onerror = e => { if (over || !/not-allowed|network|audio-capture|language/.test(e.error)) return; if (o.auto) return end(); box(true); }; try { r.start(); } catch { o.auto ? end() : box(); }
+    };
+    mode = 'listening'; changed(); wait(until - performance.now()); go();
   });
-  const write = (o, late) => new Promise(ok => {
-    const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' }), pen = Object.assign(document.createElement('div'), { className: 'pen' }); dress(root); host.style.cssText = 'position:fixed;z-index:2147483001;left:0;top:0;width:0;height:0';
-    pen.innerHTML = '<p></p><button type="button" class="x" aria-label="Close">\u00d7</button><form><textarea rows="1" enterkeyhint="send" aria-label="Your words"></textarea><button class="go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>';
-    pen.querySelector('p').textContent = PHONE ? (late && APPLE ? 'Tap this box, then the microphone on your keyboard, and talk.' : 'Tap the microphone on your keyboard and talk.') + ' I\u2019ll answer when you stop.' : /Windows/.test(UA) ? 'Press the Windows key and H together, then talk. Or type here.' : /Macintosh/.test(UA) ? 'Press the microphone key on your keyboard, then talk. Or type here.' : 'Type here.';
-    const q = pen.querySelector('textarea'), view = window.visualViewport, sit = () => { const h = view ? view.height + view.offsetTop : innerHeight; pen.style.top = Math.max(8, h - pen.offsetHeight - 8) + 'px'; }; let n = 0, words = 0, letters = 0, tm = 0, over = false;
-    const end = t => { if (over) return; over = true; clearTimeout(tm); view?.removeEventListener('resize', sit); view?.removeEventListener('scroll', sit); q.blur(); host.remove(); if (ears === me) ears = null; if (mode === 'listening') mode = 'idle'; changed(); ok(t); }, me = ears = { stop: () => send(), abort: () => end('') };
-    const send = () => { clearTimeout(tm); q.blur(); setTimeout(() => end(q.value.trim()), 90); }; // leaving the box first lets the keyboard hand over its last word
-    /* spoken words land several letters at a time, typed ones letter by letter: only spoken ones send themselves */
-    q.oninput = () => { const d = q.value.length - n; n = q.value.length; if (d >= 3) words++; else if (d === 1) letters++; q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; sit(); o.onwords?.(q.value.trim()); clearTimeout(tm); if (words && letters <= words + 2) tm = setTimeout(send, 2200); };
-    q.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } if (e.key === 'Escape') end(''); }; pen.querySelector('form').onsubmit = e => { e.preventDefault(); send(); }; pen.querySelector('.x').onclick = () => end('');
-    root.append(pen); document.body.append(host); view?.addEventListener('resize', sit); view?.addEventListener('scroll', sit); sit(); mode = 'listening'; changed(); q.focus({ preventScroll: true });
-  });
+  /* The box for people whose browser can't listen. It stays open through a whole conversation, and so does the keyboard's voice typing */
+  let pen = null; const write = (o, late) => new Promise(ok => { (pen ??= makePen(late)).turn(o, ok); }), makePen = late => {
+    const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' }), p = Object.assign(document.createElement('div'), { className: 'pen' }); dress(root); host.style.cssText = 'position:fixed;z-index:2147483001;left:0;top:0;width:0;height:0';
+    p.innerHTML = '<p></p><button type="button" class="x" aria-label="Close">\u00d7</button><form><textarea rows="1" enterkeyhint="send" aria-label="Your words"></textarea><button class="go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>';
+    const q = p.querySelector('textarea'), hint = p.querySelector('p'), view = window.visualViewport, high = () => view ? view.height + view.offsetTop : innerHeight; let o = {}, ok = null, n = 0, words = 0, letters = 0, tm = 0, low = 0, gone = false;
+    const sit = () => { const top = Math.max(8, high() - p.offsetHeight - 8); p.style.top = top + 'px'; box?.lift(p.getBoundingClientRect()); }, give = t => { const f = ok; ok = null; clearTimeout(tm); if (ears === me) ears = null; if (mode === 'listening') mode = 'idle'; f?.(t); changed(); };
+    const close = () => { if (gone) return; gone = true; pen = null; view?.removeEventListener('resize', sit); view?.removeEventListener('scroll', sit); q.blur(); host.remove(); box?.lift(null); give(''); };
+    const send = () => { clearTimeout(tm); if (!ok) return; if (o.keep) { const t = q.value.trim(); if (!t) return; q.value = ''; n = 0; q.style.height = ''; q.placeholder = ''; sit(); return give(t); } q.blur(); setTimeout(() => { const t = q.value.trim(); give(t); close(); }, 90); }; // leaving the box first lets the keyboard hand over its last word
+    const me = { words: () => q.value.trim(), stop: send, abort: close };
+    /* spoken words land several letters at a time, typed ones letter by letter: only spoken ones send themselves. While she talks, the keyboard is hearing her: those words are dropped */
+    q.oninput = () => { const d = q.value.length - n; n = q.value.length; low = high(); if (!ok) { if (d >= 3) { q.value = ''; n = 0; } return; } if (d >= 3) words++; else if (d === 1) letters++; q.style.height = 'auto'; q.style.height = Math.min(120, q.scrollHeight) + 'px'; sit(); o.onwords?.(q.value.trim()); clearTimeout(tm); if (words && letters <= words + 2) tm = setTimeout(send, 2200); };
+    q.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } if (e.key === 'Escape') close(); }; p.querySelector('form').onsubmit = e => { e.preventDefault(); send(); }; p.querySelector('.go').onmousedown = e => e.preventDefault(); p.querySelector('.x').onclick = close;
+    root.append(p); document.body.append(host); view?.addEventListener('resize', sit); view?.addEventListener('scroll', sit);
+    return {
+      close, turn(opt, f) {
+        if (opt.auto && PHONE && low && high() > low + 120) { ok = f; return close(); } // the keyboard was put away: the conversation is over
+        o = opt; ok = f; n = q.value.length; words = letters = 0; ears = me; mode = 'listening';
+        hint.textContent = o.auto ? 'Your turn.' : PHONE ? (late && APPLE ? 'Tap this box, then the microphone on your keyboard, and talk.' : 'Tap the microphone on your keyboard and talk.') + ' I\u2019ll answer when you stop.' : /Windows/.test(UA) ? 'Press the Windows key and H together, then talk. Or type here.' : /Macintosh/.test(UA) ? 'Press the microphone key on your keyboard, then talk. Or type here.' : 'Type here.';
+        changed(); sit(); if (root.activeElement !== q) q.focus({ preventScroll: true });
+      },
+    };
+  };
   const dress = root => { try { const s = new CSSStyleSheet(); s.replaceSync(LOOK); root.adoptedStyleSheets = [s]; } catch { root.append(Object.assign(document.createElement('style'), { textContent: LOOK })); } };
   const begin = (target, o) => { if (el) throw Error('Claudia is already on this page: there is only one of her'); el = target; opts = o; Voice.light = !!o.light; if (o.lines) for (const u of [o.lines].flat()) her.lines(u); cv = document.createElement('canvas'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Claudia'); el.prepend(cv); };
   const Claudia = {
@@ -587,25 +601,30 @@ button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-colo
       host.style.cssText = `position:fixed;z-index:${o.z || 2147483000};${side}:${o.edge ?? 12}px;bottom:${o.bottom ?? 12}px`; host.style.setProperty('--w', (o.size || 128) + 'px');
       const all = make('div', 'all ' + side), b = make('div', 'box'), still = make('img', 'still', { src: KITDIR + 'img/still.webp', alt: '', draggable: false }), btn = make('button', 'her', { type: 'button' }), x = make('button', 'x', { type: 'button', textContent: '\u00d7' }), hint = o.tip || (o.say || !o.talk ? 'Tap to listen' : 'Talk to me'), tip = make('span', 'tip', { textContent: hint }), mic = make('button', 'mic', { type: 'button' }), bub = make('div', 'say', { hidden: true }), st = make('span', 'st');
       words = make('div', 'words'); btn.setAttribute('aria-label', 'Claudia. ' + hint); mic.setAttribute('aria-label', 'Talk to Claudia'); mic.innerHTML = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>'; x.setAttribute('aria-label', 'Hide Claudia'); bub.append(st, words); b.append(still, tip, btn, x); if (o.talk) { b.append(mic); all.classList.add('talks'); } all.append(bub, b); root.append(all);
-      let from = null, moved = false, fade = 0; const turnTo = () => { const r = b.getBoundingClientRect(); all.classList.toggle('left', r.left + r.width / 2 < innerWidth / 2); all.classList.toggle('top', r.top < 170); };
+      let from = null, moved = false, fade = 0, up = 0; const turnTo = () => { const r = b.getBoundingClientRect(); all.classList.toggle('left', r.left + r.width / 2 < innerWidth / 2); all.classList.toggle('top', r.top < (up ? 60 : 170)); };
       const place = (px, py) => { const r = b.getBoundingClientRect(); Object.assign(host.style, { left: clamp(px, 4, innerWidth - r.width - 4) + 'px', top: clamp(py, 4, innerHeight - r.height - 4) + 'px', right: 'auto', bottom: 'auto' }); turnTo(); };
       btn.onpointerdown = e => { const r = b.getBoundingClientRect(); from = { x: e.clientX - r.left, y: e.clientY - r.top, a: e.clientX, b: e.clientY }; moved = false; try { btn.setPointerCapture(e.pointerId); } catch { } };
       btn.onpointermove = e => { if (from && (moved ||= Math.hypot(e.clientX - from.a, e.clientY - from.b) > 8)) place(e.clientX - from.x, e.clientY - from.y); }; btn.onpointerup = btn.onpointercancel = () => { from = null; };
       const tell = (t, ms = 4000) => { st.textContent = t; st.hidden = false; words.hidden = true; bub.hidden = false; turnTo(); clearTimeout(fade); fade = setTimeout(() => { if (state() === 'idle') bub.hidden = true; }, ms); };
-      /* tap her microphone and talk: she listens, thinks (talk() gives the answer), and says it */
-      const talk = async () => {
-        const at = state(); if (at === 'listening') return her.heard(); if (at === 'thinking' || at === 'loading') return her.stop(); const said = await her.hear({ lang: o.lang, onwords: w => { if (w) st.textContent = w; } }); if (!said) return;
-        const me = turn; let t = ''; mode = 'thinking'; her.react(said); changed(); try { t = await o.talk(said, her); } catch (e) { console.warn(e); if (me === turn) { mode = 'idle'; changed(); tell('Something went wrong. Try again?'); } return; } if (me !== turn) return; mode = 'idle'; if (t) her.say(t, o.mood); else changed();
+      /* Tap her microphone and talk: she listens, thinks (talk() gives the answer), says it, and listens again, until a tap or a silence ends it (once: true stops after one answer) */
+      let round = 0; const finish = () => { round++; her.stop(); }, talk = async () => {
+        const at = state(); if (at === 'listening') return ears?.words() ? her.heard() : finish(); if (at === 'thinking' || at === 'loading') return finish(); const id = ++round;
+        for (let auto = false; ; auto = true) {
+          const said = await her.hear({ lang: o.lang, auto, keep: !o.once, onwords: w => { if (w && !pen) { st.textContent = w; bub.hidden = false; } } }); if (id !== round || !said) break;
+          const me = turn; let t = ''; mode = 'thinking'; her.react(said); changed(); try { t = await o.talk(said, her); } catch (e) { console.warn(e); if (me === turn) { finish(); tell('Something went wrong. Try again?'); } return; } if (me !== turn || id !== round) break;
+          mode = 'idle'; if (t && await her.say(t, o.mood) === 'stopped') break; if (id !== round) return; changed(); if (o.once) break; await new Promise(f => setTimeout(f, 350)); if (id !== round || me + (t ? 1 : 0) !== turn) break;
+        }
+        if (id === round) finish();
       };
       mic.onclick = talk; btn.onclick = async () => {
-        if (moved) return void (moved = false); if (state() !== 'idle') return state() === 'listening' ? her.heard() : her.stop(); if (o.talk && !o.say) return talk();
+        if (moved) return void (moved = false); const at = state(); if (at === 'speaking' || at === 'breathing') return Voice.job?.stop(); if (at === 'listening') return talk(); if (at !== 'idle') return finish(); if (o.talk && !o.say) return talk();
         her.wake(); const t = typeof o.say === 'function' ? await o.say(her) : o.say ?? 'Hi, I\u2019m Claudia.'; if (t) her.say(t, o.mood);
       };
-      x.onclick = () => her.hide(); addEventListener('resize', () => { if (host.style.left !== '') place(parseFloat(host.style.left), parseFloat(host.style.top)); });
+      x.onclick = () => { round++; her.hide(); }; addEventListener('resize', () => { if (host.style.left !== '') place(parseFloat(host.style.left), parseFloat(host.style.top)); });
       box = {
-        host, live() { b.classList.add('live'); }, state(s, pct) {
+        host, live() { b.classList.add('live'); }, lift(p) { const r = b.getBoundingClientRect(), free = r.bottom + up; up = p && p.right > r.left && p.left < r.right ? Math.max(0, Math.min(r.top + up - 8, free - p.top + 10)) : 0; host.style.transform = up ? `translateY(${-up}px)` : ''; turnTo(); }, /* she moves up above the keyboard and the box */ state(s, pct) {
           clearTimeout(fade); all.classList.toggle('hearing', s === 'listening'); all.classList.toggle('talking', s === 'speaking' || s === 'breathing'); const on = s === 'speaking'; tip.hidden = s !== 'idle'; st.hidden = on; words.hidden = !on; if (!on) st.textContent = s === 'loading' ? (pct > 0 && pct < 100 ? `Getting my voice ready, ${pct}%. This is only the first time.` : 'One moment\u2026') : { listening: 'I\u2019m listening\u2026', thinking: 'Let me think\u2026' }[s] || '\u2026';
-          if (s === 'idle') { bub.hidden = true; } else { turnTo(); bub.hidden = s === 'breathing'; }
+          if (s === 'idle') { bub.hidden = true; } else { turnTo(); bub.hidden = s === 'breathing' || s === 'listening' && !!pen; }
         }
       };
       begin(b, { zoom: 1.3, sleep: 20, ...o }); (o.into || document.body).append(host); return her;
