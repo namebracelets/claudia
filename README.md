@@ -9,7 +9,7 @@ If you are Claude, or anyone else building with her: read this page before openi
 ```html
 <script src="/claudia/claudia.js"></script>
 <script>
-  // a small box in the corner: a still picture until somebody taps her. She can be dragged, and hidden with ×
+  // a small box in the corner, where she breathes, blinks and smiles until somebody taps her. She can be dragged, and hidden with ×
   const claudia = Claudia.float({
     say: '[warm] Saturday looks busy. Bring extra stock.',        // what she says when tapped: a text, or a function that returns one (it may be async)
     talk: async said => answerTo(said),                           // optional: adds a microphone button. Gets the person's words, returns what she should answer.
@@ -26,7 +26,7 @@ button.onclick = () => claudia.say('Hello there!', 'warm');       // a promise: 
 mic.onclick = async () => { const said = await claudia.hear(); if (said) { claudia.think(); const a = await answerTo(said); claudia.think(false); claudia.say(a); } };
 ```
 
-**Alive while she isn't talking:** `Claudia.show('#her', { idle: true })` starts with her resting face only (1.2 MB of files, about 1 MB to download). She breathes, blinks, glances and smiles right away. The mouths she talks with (another 5 MB) and her voice come with her first words, or with `load()`. `Claudia.float({ idle: true, … })` does the same in her small box; on a device set to reduce motion or save data, the still picture stays until somebody taps her. `show` also takes `frame: (w, h) => ({ s, x, y })`, to place her picture in the box yourself (`s`: page pixels per point of her 1024-point picture; `x`, `y`: its corner); call `fit()` after moving her element to another box. `Claudia.parts.Face.size({ off: true })` rests her while nobody can see her, and `size({ beat: 1000 / 30 })` draws her 30 times a second instead of 60: plenty at rest, and easier on a phone's battery.
+**Alive while she isn't talking:** in every page, by herself. She starts with her resting face only (1.2 MB of files, about 1 MB to download): she breathes, blinks, glances and smiles right away. The mouths she talks with (another 5 MB) and her voice come with her first words, or with `load()`. In the small box, a device set to reduce motion or save data, or without a working graphics chip, shows a still picture until somebody taps her. `idle: false` turns it off: the small box keeps the still picture until a tap, and `show` loads her whole face at once. `show` also takes `frame: (w, h) => ({ s, x, y })`, to place her picture in the box yourself (`s`: page pixels per point of her 1024-point picture; `x`, `y`: its corner); call `fit()` after moving her element to another box. `Claudia.parts.Face.size({ off: true })` rests her while nobody can see her, and `size({ beat: 1000 / 30 })` draws her 30 times a second instead of 60: plenty at rest, and easier on a phone's battery.
 
 `float` also takes `once: true` (one question for each tap, no conversation), `corner` ('left'/'right'), `bottom`, `edge`, `size` (width in pixels), `tip`, `mood`, `lang`, `onstate(state, percent)`, `onnote(text)`, `onhide()`. Methods: `say`, `stop`, `hear`, `heard` (stop listening now), `listen`, `think`, `react(text)` (her face answers what was said), `load` (fetch everything early), `wake` (call it in the tap when the words come later), `hide`, `unhide`, `muted`, `state`, `moods`.
 
@@ -46,7 +46,7 @@ Keep web pages out of this repository, files only. The French Market calendar ca
 
 1. **Same address.** The files must come from the same website address as the page (background workers can't be loaded across sites). On GitHub Pages, all of one account's repositories share one address.
 2. **Sound starts with a tap.** Browsers block sound until the person taps something. Before that, `say` gives captions and lips only. On iPhones call `claudia.wake()` in the tap itself if the words arrive later.
-3. **Size.** Nothing but `claudia.js` and one small picture (0.2 MB) loads before the first tap (with `idle: true`, about 1 MB more). Then her face (6 MB) and, the first time she speaks, her voice (69 MB), which stays on the device. Say so to people on mobile data. For fixed messages use the light version below (about 7 MB in all).
+3. **Size.** Before the first tap a page loads `claudia.js`, one small picture and her resting face (1.2 MB; 0.2 MB with `idle: false`). Then the rest of her face (5 MB) and, the first time she speaks, her voice (69 MB), which stays on the device. Say so to people on mobile data. For fixed messages use the light version below (about 7 MB in all).
 4. **Never rename** `mind1v9, mind2v9, throat1v9, bookv9, pieces9, timing9, lips.json`, or the `keep` value in `voice15.json`: every device would download 69 MB again.
 5. **Page security rules (CSP).** She needs `'self'` for script, worker, image and connect. Add `'wasm-unsafe-eval'` to `script-src`: without it her voice still works, but her lips take more of the processor. No inline script is needed.
 6. **One of her per page.** `position` and layering are hers in `float`; in `show` she fills the element you give her.
@@ -77,7 +77,7 @@ Claudia.float({ light: true, lines: 'out/today.json', say: 'the same text, moods
 
 ## What was tested, and what wasn't
 
-Tested on 26 December 2026: Chrome (phone and computer sizes) and WebKit 2.52, the engine behind Safari. Listening was tested with stand-ins for the microphone. **Not tested: Firefox, and a real iPhone.** Try both before sharing widely. Her original voice, her resting face and `float` with `idle` came on 27 December 2026 and were tested in Chrome only (phone and computer sizes). On a recent Android phone one second of speech takes about 0.52 seconds to make; on a device slower than speech she waits a little before starting, and if a device can't run her voice at all a simpler one steps in (another 43 MB, only there).
+Tested on 26 December 2026: Chrome (phone and computer sizes) and WebKit 2.52, the engine behind Safari. Listening was tested with stand-ins for the microphone. **Not tested: Firefox, and a real iPhone.** Try both before sharing widely. Her original voice, her resting face and her movement in the small box came on 27 December 2026 and were tested in Chrome only (phone and computer sizes). On a recent Android phone one second of speech takes about 0.52 seconds to make; on a device slower than speech she waits a little before starting, and if a device can't run her voice at all a simpler one steps in (another 43 MB, only there).
 
 ## Decisions already made (don't undo them by accident)
 
