@@ -197,7 +197,7 @@ const Face = (() => {
   }
 
   /* ---- the mouth: a small set of real pictures of her, each bent to fit and mixed for this exact moment ---- */
-  const Q = R.mouth, NG = Q.GX * Q.GY, CH = Q.K * 3, [BX, BY, BW, BH] = Q.box, ZN = LN + 1, NF = Q.cen.length / ZN + ZN + 1; let MU, BAS;
+  const Q = R.mouth, NG = Q.GX * Q.GY, CH = Q.K * 3, [BX, BY, BW, BH] = Q.box, ZN = LN + 1, NF = Q.cen.length / ZN + ZN + 1; let MU, BAS, nine = null, more = null; // nine: her resting mouths, while they are all she has (load with quiet, then lips)
   const row = new Float32Array(Q.R), err = new Float32Array(Q.K * NG), acc = new Float32Array(NG), mix = new Float32Array(NG), low = new Float32Array(NG), used = [], z7 = new Float32Array(ZN); let best = 0, verts = new Float32Array(Q.K * NG * 4), fast = null;
   // the inside of her mouth comes from as few pictures as possible, so her teeth stay whole: a picture that suits the whole mouth is preferred everywhere
   const inside = []; for (let g = 0; g < NG; g++) { const x = g % Q.GX * (BW - 1) / (Q.GX - 1) + BX - 526, y = (g / Q.GX | 0) * (BH - 1) / (Q.GY - 1) + BY - 768; if (Math.abs(x) < 85 && y > -40 && y < 75) inside.push(g); }
@@ -207,7 +207,17 @@ const Face = (() => {
     const xs = f(6, NG), ys = f(7, NG); for (let g = 0; g < NG; g++) { xs[g] = g % Q.GX * (BW - 1) / (Q.GX - 1); ys[g] = (g / Q.GX | 0) * (BH - 1) / (Q.GY - 1); } fast = { X, row: f(4, Q.R), tops: f(8, Q.K), alls: f(9, Q.K) }; verts = f(10, Q.K * NG * 4);
   }
   function sum(ch, into) { const m = Q.ms[ch], at = ch * NG; for (let g = 0; g < NG; g++) into[g] = MU[at + g] * m; for (let r = 0; r < Q.R; r++) { const w = row[r] * Q.bs[r * CH + ch], b = (r * CH + ch) * NG; if (w > 1e-9 || w < -1e-9) for (let g = 0; g < NG; g++) into[g] += w * BAS[b + g]; } }
+  /* at rest her lips are closed, so nine finished pictures do, from a straight face to a wide smile (img/rest.*, made with tools/rest/). The two
+     on either side of this smile are each bent toward the other and blended */
+  function between(s) {
+    const { at, cols, rows, unit, bend } = nine, n = at.length; s = clamp(s, at[0], at[n - 1]); let i = 0; while (i < n - 2 && s > at[i + 1]) i++; const u = (s - at[i]) / (at[i + 1] - at[i]); used.length = 0; best = u < .5 ? i : i + 1;
+    for (const [k, w, t, f] of [[i, 1 - u, u, 4 * i], [i + 1, u, 1 - u, 4 * i + 2]]) {
+      const o = used.length * NG * 4, q = t * unit; used.push(k);
+      for (let g = 0, a = f * NG, b = a + NG; g < NG; g++) { verts[o + g * 4] = (k % cols * BW + clamp(g % Q.GX * (BW - 1) / (Q.GX - 1) + q * bend[a + g], 0, BW - 1) + .5) / (cols * BW); verts[o + g * 4 + 1] = ((k / cols | 0) * BH + clamp((g / Q.GX | 0) * (BH - 1) / (Q.GY - 1) + q * bend[b + g], 0, BH - 1) + .5) / (rows * BH); verts[o + g * 4 + 2] = w; }
+    }
+  }
   function shape(c, s) {
+    if (nine) return between(s);
     for (let k = 0; k < LN; k++) z7[k] = clamp(c[k] || 0, -5, 5) / Q.div[k]; z7[LN] = (s - .14) / .75; row.fill(0);
     const add = (f, v) => { if (v > 1e-5 || v < -1e-5) for (let r = 0; r < Q.R; r++) row[r] += v * Q.coef[f * Q.R + r]; }; add(0, 1); for (let k = 0; k < ZN; k++) add(k + 1, z7[k] * .5);
     const q = -1 / (2 * Q.sig * Q.sig); for (let f = ZN + 1, i = 0; f < NF; f++, i += ZN) { let d = 0; for (let k = 0; k < ZN; k++) { const e = z7[k] - Q.cen[i + k]; d += e * e; } add(f, Math.exp(d * q)); }
@@ -294,23 +304,32 @@ void main(){vec2 l=(v*${N}.-M.xy)/M.zw;vec4 c=texture2D(mi,l)*in1(l);gl_FragColo
   function flat() {
     if (best !== faceB && now - faceT > 70) { faceA = faceB; faceB = best; faceT = now; }
     const { w, h, s, x, y, d } = box, g = x2, on2 = (sheet, k, b, cols, a) => { if (a > .01) { g.globalAlpha = a; g.drawImage(cell(sheet, k, b, cols), b[0], b[1]); } }; g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.fillStyle = '#07070a'; g.fillRect(0, 0, w, h); g.translate(x, y); g.scale(s, s); g.drawImage(img.arena, -640, -60, R.W, R.H); g.drawImage(img.arena, R.W - 2, 0, 2, R.H, R.W - 642, -60, R.W, R.H); g.drawImage(img.arena, 0, 0, 2, R.H, -638 - R.W, -60, R.W, R.H);
-    g.translate(512 + C.yaw.x * -3, 1000); g.rotate(C.roll.x * .011); g.translate(-512, -1000 + C.pitch.x * 2.2); g.drawImage(img.her, 0, 0); on2('eyes', out.pa, R.E, 6, out.wa); on2('eyes', out.pb, R.E, 6, out.wb); on2('eyes', out.eyeA, R.E, 6, out.eyeAw); on2('eyes', out.eyeB, R.E, 6, out.eyeBw); on2('mouth', faceA, Q.box, Q.cols, 1); on2('mouth', faceB, Q.box, Q.cols, clamp((now - faceT) / 60, 0, 1)); g.globalAlpha = 1; g.drawImage(img.mic, R.mic[0], R.mic[1]);
+    g.translate(512 + C.yaw.x * -3, 1000); g.rotate(C.roll.x * .011); g.translate(-512, -1000 + C.pitch.x * 2.2); g.drawImage(img.her, 0, 0); on2('eyes', out.pa, R.E, 6, out.wa); on2('eyes', out.pb, R.E, 6, out.wb); on2('eyes', out.eyeA, R.E, 6, out.eyeAw); on2('eyes', out.eyeB, R.E, 6, out.eyeBw); const cols = nine ? nine.cols : Q.cols; on2('mouth', faceA, Q.box, cols, 1); on2('mouth', faceB, Q.box, cols, clamp((now - faceT) / 60, 0, 1)); g.globalAlpha = 1; g.drawImage(img.mic, R.mic[0], R.mic[1]);
   }
-  function size(b) { Object.assign(box, b); box.d = Math.min(2, devicePixelRatio || 1); const w = Math.round(b.w * box.d), h = Math.round(b.h * box.d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } if (on) draw(); }
+  function size(b) { Object.assign(box, b); box.d = Math.min(2, devicePixelRatio || 1); const w = Math.round(box.w * box.d), h = Math.round(box.h * box.d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } if (on) { draw(); spin(); } }
   function step(t) { t = Math.max(t, last); const dt = Math.min(240, t - last); last = now = t; /* a busy phone can hand over a frame dated before the last picture: time never runs backwards here */ compute(dt); draw(); }
   let cost = 0; /* thousandths of a second spent on one picture, on average */
-  let due = 0;
-  function loop(t) { requestAnimationFrame(loop); if (document.hidden || t < due - 3) return; const a = performance.now(), beat = cost > 9 ? 1000 / 30 : 1000 / 60; due = Math.max(due + beat, t); step(t); cost += (performance.now() - a - cost) * .03; }
-  async function load(canvas) {
-    cv = canvas; const get = async (n, file = n) => { const i = new Image(); i.src = `img/${file}.webp`; await i.decode(); img[n] = i; }, text = async n => { const r = await fetch(`img/${n}.txt`); if (!r.ok) throw Error(n + ' ' + r.status); const s = atob(await r.text()), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); return b.buffer; };
-    const [m, q] = await Promise.all([text('moves'), text('mouth12'), get('her', 'her12'), get('mouth', 'mouth12'), get('eyes', 'eyes12'), get('arena'), get('mic')]);
-    const all = new Int16Array(m, 0, R.moves.length * COUNT); F = R.moves.map((_, k) => Float32Array.from(all.subarray(k * COUNT, (k + 1) * COUNT), v => v / 32)); MU = new Int16Array(q, 0, CH * NG); BAS = new Int8Array(q, CH * NG * 2, Q.R * CH * NG);
-    await quicken().catch(e => console.warn('mouth:', e.message)); grid = new Float32Array(COUNT); for (let j = 0, i = 0; j < G; j++) for (let k = 0; k < G; k++) { grid[i++] = k / (G - 1) * (N - 1); grid[i++] = j / (G - 1) * (N - 1); } lift = Float32Array.from({ length: G * G }, (_, k) => ss((grid[k * 2 + 1] - 770) / 190)); rim = Float32Array.from({ length: G * G }, (_, k) => { const x = (grid[k * 2] - BX - BW / 2) / (BW / 2), y = (grid[k * 2 + 1] - BY - BH / 2) / (BH / 2); return ss((Math.hypot(x, y) - .5) / .3); }); SM = ['smileL', 'smileR'].map(n => R.moves.indexOf(n)); pos = new Float32Array(COUNT); pos2 = new Float32Array(COUNT); idx = mesh(G, G);
-    try { gl = cv.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance' }); if (gl) { setup(); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); on = false; }); cv.addEventListener('webglcontextrestored', () => { setup(); drawnAt = -1e9; on = true; }); } } catch (e) { console.warn(e); gl = null; const c = cv.cloneNode(); cv.replaceWith(c); cv = c; }
+  let due = 0, turning = false; /* the loop stops while she is out of sight (size({ off })) or the page is, so she costs nothing then */
+  const spin = () => { if (!turning && on && !box.off && !document.hidden) { turning = true; requestAnimationFrame(loop); } }; document.addEventListener('visibilitychange', spin);
+  function loop(t) { if (document.hidden || box.off || !on) { turning = false; return; } requestAnimationFrame(loop); if (t < due - 3) return; const a = performance.now(), beat = Math.max(cost > 9 ? 1000 / 30 : 1000 / 60, box.beat || 0); due = Math.max(due + beat, t); step(t); cost += (performance.now() - a - cost) * .03; }
+  const HERE = 'img/', bytes = t => { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); return b.buffer; };
+  const got = async u => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return r; }, picture = async u => { const i = new Image(); i.src = u; await i.decode(); return i; }, get = async (n, file = n) => { img[n] = await picture(HERE + file + '.webp'); }, text = async n => bytes(await (await got(HERE + n + '.txt')).text());
+  const mouths = q => { MU = new Int16Array(q, 0, CH * NG); BAS = new Int8Array(q, CH * NG * 2, Q.R * CH * NG); return quicken().catch(e => console.warn('mouth:', e.message)); };
+  /* the pictures and numbers she talks with (5 MB), if she came with her resting mouths only. Harmless to ask twice */
+  const lips = () => more ??= !nine ? Promise.resolve() : (async () => {
+    const [q, pic] = await Promise.all([text('mouth12'), picture(HERE + 'mouth12.webp')]); await mouths(q); img.mouth = pic; nine = null; for (const k in cut) if (k.startsWith('mouth')) delete cut[k]; faceT = 0; drawnAt = -1e9;
+    if (gl) { gl.activeTexture(gl.TEXTURE0 + 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); }
+  })().catch(e => { more = null; throw e; });
+  async function load(canvas, quiet) { // quiet: her resting mouths only (true, or the folder rest.json and rest.webp are in)
+    cv = canvas; const at = typeof quiet === 'string' ? quiet : HERE, rested = async () => { const [j, pic] = await Promise.all([got(at + 'rest.json').then(r => r.json()), picture(at + 'rest.webp')]); img.mouth = pic; nine = { ...j, bend: new Int8Array(bytes(j.bend)) }; };
+    const [m, q] = await Promise.all([text('moves'), quiet ? rested() : text('mouth12'), get('her', 'her12'), quiet || get('mouth', 'mouth12'), get('eyes', 'eyes12'), get('arena'), get('mic')]);
+    const all = new Int16Array(m, 0, R.moves.length * COUNT); F = R.moves.map((_, k) => Float32Array.from(all.subarray(k * COUNT, (k + 1) * COUNT), v => v / 32));
+    if (!quiet) await mouths(q); grid = new Float32Array(COUNT); for (let j = 0, i = 0; j < G; j++) for (let k = 0; k < G; k++) { grid[i++] = k / (G - 1) * (N - 1); grid[i++] = j / (G - 1) * (N - 1); } lift = Float32Array.from({ length: G * G }, (_, k) => ss((grid[k * 2 + 1] - 770) / 190)); rim = Float32Array.from({ length: G * G }, (_, k) => { const x = (grid[k * 2] - BX - BW / 2) / (BW / 2), y = (grid[k * 2 + 1] - BY - BH / 2) / (BH / 2); return ss((Math.hypot(x, y) - .5) / .3); }); SM = ['smileL', 'smileR'].map(n => R.moves.indexOf(n)); pos = new Float32Array(COUNT); pos2 = new Float32Array(COUNT); idx = mesh(G, G);
+    try { gl = cv.getContext('webgl', { alpha: false, antialias: true, powerPreference: 'high-performance' }); if (gl) { setup(); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); on = false; }); cv.addEventListener('webglcontextrestored', () => { setup(); drawnAt = -1e9; on = true; spin(); }); } } catch (e) { console.warn(e); gl = null; const c = cv.cloneNode(); cv.replaceWith(c); cv = c; }
     if (!gl) x2 = cv.getContext('2d'); on = true; now = last = performance.now(); nextBlink = now + 1500; nextShift = now + 900; nextLook = now + 2400;
-    size(box); requestAnimationFrame(loop);
+    size(box);
   }
-  return { load, size, play, rest, calm, MOODS: Object.keys(MOOD), get cv() { return cv; }, get gl() { return !!gl; }, get cost() { return cost; },
+  return { load, lips, size, play, rest, calm, MOODS: Object.keys(MOOD), get cv() { return cv; }, get gl() { return !!gl; }, get cost() { return cost; },
     mode(m) { if (m === mode) return; if (m !== 'talk') rest(); mode = m; if (m === 'think') { nextLook = now + rnd(500, 1100); nextShift = now + 600; } if (m === 'listen') nextShift = 0; if (m === 'ready') { eyesBack(); nextLook = now + 6000; nextShift = now + 1500; } },
     /* what someone just said shows on her face before she answers */
     react(n) { reactAt = now; feel(MOOD[n] || MOOD.neutral); if (n === 'excited' || n === 'surprised') { act('brow', .8, 900); act('smile', .7, 1700, 80); } else if (n === 'warm' || n === 'amused') { act('smile', .8, 1700); act('nod', .5, 760, 200); } else if (n === 'concerned') act('nod', .5, 1100, 120); else act('nod', .6, 720, 60); },

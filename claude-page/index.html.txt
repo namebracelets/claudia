@@ -115,7 +115,7 @@ form .ic{background:none}
 <div id="vclaude" hidden><h2>Claude’s voices</h2><div class="opts"></div><small>Smoother to listen to. Her lips follow closely, not exactly.</small></div>
 <small id="vnone" hidden>Sound isn’t available here, so she uses captions. Opening this page in Chrome should fix it.</small>
 <button id="reset">Start a new conversation</button>
-<small>Claudia is an open character by anabology, from <a href="https://claudia.gallery">claudia.gallery</a>. Fan-made, not affiliated with Anthropic. Her face is drawn with LivePortrait, and her lips follow the sound with help from EdTalk and measurements of real speakers in CREMA-D (Open Database License). Her voice is not a recording or a copy of the original: it is Kyutai’s open Pocket TTS (CC BY 4.0), speaking from a made-up sample built for her out of an open Piper voice (LibriTTS-R, CC BY 4.0). Replies are written by Claude and use your Claude plan.</small>
+<small>Claudia is an open character by anabology, from <a href="https://claudia.gallery">claudia.gallery</a>. Fan-made, not affiliated with Anthropic. Her face is drawn with LivePortrait, and her lips follow the sound with help from EdTalk and measurements of real speakers in CREMA-D (Open Database License). Her voice is the original Claudia’s, used with anabology’s permission: Kyutai’s open Pocket TTS (CC BY 4.0) makes it on your device from a recording of her talking. If that can’t load, a made-up voice steps in, built out of an open Piper voice (LibriTTS-R, CC BY 4.0). Replies are written by Claude and use your Claude plan.</small>
 </aside>
 <script src="face18.js"></script>
 <script src="voice15.js"></script>

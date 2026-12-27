@@ -74,11 +74,13 @@ const Voice = (() => {
   };
   const plain = t => t.replace(/```[\s\S]*?```/g, ' code ').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/https?:\/\/\S+/g, ' a link ').replace(/[*_#`>|~]+/g, '').replace(/^\s*[-\u2022]\s+/gm, '').trim();
   const sentences = t => t.match(/[^.!?\u2026\n]*[.!?\u2026]+["'\u201d\u2019)]*\s*|[^.!?\u2026\n]+\n*|\n+/g) || [];
-  /* group sentences so her speech flows, but start with a short one so she answers quickly */
+  /* group sentences so her speech flows, but start with a short one so she answers quickly. A very short one said on its own can sound
+     as if somebody else had said it, so after the first line it goes along with the one before or after it */
   function chunk(raw, first) {
-    const o = []; let b = '', max = first ? 70 : 165; const push = () => { if (b) { o.push(b); b = ''; max = 175; } };
+    const o = [], size = s => strip(s).trim().length; let b = '', max = first ? 70 : 165; const push = () => { if (b) { o.push(b); b = ''; max = 175; } };
     for (let x of sentences(raw)) {
-      if (b && (strip(b + x).length > max || /\n\s*$/.test(b) || strip(b).length > 46 && /^\s*\[/.test(x))) push();
+      const scrap = size(b) + size(x) < 235 && (size(x) < 36 || size(b) < 36 && (o.length || !first));
+      if (b && !scrap && (strip(b + x).length > max || /\n\s*$/.test(b) || strip(b).length > 46 && /^\s*\[/.test(x))) push();
       while (strip(x).length > 230) { let c = Math.max(x.lastIndexOf(', ', 200), x.lastIndexOf('; ', 200), x.lastIndexOf(': ', 200)) + 1; if (c < 50) c = x.lastIndexOf(' ', 200); if (c < 50) c = 200; push(); o.push(x.slice(0, c + 1)); x = x.slice(c + 1); } b += x;
     } push(); return o.filter(x => /[\p{L}\p{N}]/u.test(strip(x)));
   }
@@ -136,7 +138,7 @@ const Voice = (() => {
       this.mode = 'silent'; this.busy = false; this.at = Math.max(this.at, from - 1); this.heard = this.at + 1; this.pump();
     }
   }
-  (function loop() { requestAnimationFrame(loop); V.job?.tick(); })();
+  let turning = false; const loop = () => { if (!V.job) { turning = false; return; } requestAnimationFrame(loop); V.job.tick(); }, spin = () => { if (!turning) { turning = true; requestAnimationFrame(loop); } }; // only while there is something to say
 
   const settle = () => { V.settled = true; if (!(voice in OWN && ownOk) && !(voice in CLAUDE && tts)) voice = ownOk ? FIRST : tts ? 'c-airy' : ''; V.onchange(true); if (kind() === 'own') Own.keep(); };
   const ready = (async () => {
@@ -157,8 +159,8 @@ const Voice = (() => {
     turn(v) { on = v; store.set('sound', v); if (v) wake(); else V.job?.stop(); V.onchange(true); },
     async pick(k) { V.job?.stop(); voice = k; store.set('voice3', k); on = true; store.set('sound', true); if (k in OWN) wake(); try { V.drawn = !!(await tts?.soundButton?.(k in OWN ? null : V.slot?.(), { tone: 'dark' })); } catch { } V.onchange(true); },
     set(k, v) { store.set(k, v); if (k === 'rate') { rate = v; tts?.setRate?.(v); if (V.job) { V.job.ms = 0; } } if (k === 'pitch') pitch = v; if (k === 'breath') breath = v; V.onchange(true); },
-    read(el, raw, open, en) { V.job?.stop(); const j = V.job = new Job(el, en); el.classList.add('live'); el.textContent = ''; if (raw) j.add(raw); if (!open) j.end(); V.onchange(); return j; },
+    read(el, raw, open, en) { V.job?.stop(); const j = V.job = new Job(el, en); spin(); el.classList.add('live'); el.textContent = ''; if (raw) j.add(raw); if (!open) j.end(); V.onchange(); return j; },
     /* sound was just switched on: say what is on screen, aloud, from the line she is on */
-    again() { const j = V.job; if (j?.mode !== 'silent' || !j.closed) return false; const rest = j.lines.slice(Math.max(0, j.at)), old = j.lines.slice(0, Math.max(0, j.at)).map(l => l.span), el = j.el; j.stop(); const n = V.job = new Job(el, j.en); el.classList.add('live'); el.replaceChildren(...old); for (const l of rest) { el.append(l.span); l.k = null; n.lines.push(l); } n.end(); return true; },
+    again() { const j = V.job; if (j?.mode !== 'silent' || !j.closed) return false; const rest = j.lines.slice(Math.max(0, j.at)), old = j.lines.slice(0, Math.max(0, j.at)).map(l => l.span), el = j.el; j.stop(); const n = V.job = new Job(el, j.en); spin(); el.classList.add('live'); el.replaceChildren(...old); for (const l of rest) { el.append(l.span); l.k = null; n.lines.push(l); } n.end(); return true; },
   }));
 })();
