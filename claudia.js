@@ -401,7 +401,16 @@ const Voice = (() => {
   const sound = w => { w = w.toLowerCase().replace(/[\u2019\u2018]/g, "'").replace(/^'+|'+$/g, ''); if (!w) return ''; if (dict.has(w)) return dict.get(w); if (w.endsWith("'s") && dict.has(w.slice(0, -2))) return dict.get(w.slice(0, -2)) + 'C'; if (w.endsWith('s') && dict.has(w.slice(0, -1))) return dict.get(w.slice(0, -1)) + 'C'; return guess(w.replace(/'/g, '')); };
   const N1 = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), N2 = '  twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
   const num = n => n < 20 ? N1[n] : n < 100 ? N2[n / 10 | 0] + (n % 10 ? ' ' + N1[n % 10] : '') : n < 1e3 ? N1[n / 100 | 0] + ' hundred' + (n % 100 ? ' ' + num(n % 100) : '') : n < 1e6 ? (n % 1e3 === 0 || n >= 1e4 || n < 1100 || n >= 2100 || n < 2010 && n >= 2000 ? num(n / 1e3 | 0) + ' thousand' + (n % 1e3 ? ' ' + num(n % 1e3) : '') : num(n / 100 | 0) + ' ' + (n % 100 < 10 ? 'oh ' : '') + num(n % 100)) : n < 1e9 ? num(n / 1e6 | 0) + ' million' + (n % 1e6 ? ' ' + num(n % 1e6) : '') : 'a lot';
-  const spell = t => t.replace(/\$([\d,.]+\d)/g, '$1 dollars').replace(/%/g, ' percent').replace(/&/g, ' and ').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+)\.(\d+)/g, (_, a, b) => num(+a) + ' point ' + [...b].map(d => N1[+d]).join(' ')).replace(/\d+/g, d => ' ' + num(+d) + ' ').replace(/ {2,}/g, ' ');
+  /* New Orleans names, spelled so that her voice says them the way locals do, picked by ear (December 30, 2026; README). Only her voice and lips get these spellings: the words on screen stay as written. One name, one line; test a new one by ear first */
+  const LOCAL = new Map(Object.entries({
+    krewe: 'Crew', krewes: 'Crews', krewedelusion: 'Crew delusion',
+    vieux: 'Voo',
+    tchoupitoulas: 'Choppa-toolus', tchopitoulas: 'Choppa-toolus', /* the second is a common slip */
+    chartres: 'Charters',
+    marigny: 'Marrany',
+    treme: 'Tremay', 'trem\u00e9': 'Tremay'
+  })), local = t => t.normalize('NFC').replace(/[A-Za-z\u00C0-\u024F]+/g, w => { const s = LOCAL.get(w.toLowerCase()); return !s ? w : /^[a-z]/.test(w) ? s[0].toLowerCase() + s.slice(1) : s; });
+  const spell = t => local(t).replace(/\$([\d,.]+\d)/g, '$1 dollars').replace(/%/g, ' percent').replace(/&/g, ' and ').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+)\.(\d+)/g, (_, a, b) => num(+a) + ' point ' + [...b].map(d => N1[+d]).join(' ')).replace(/\d+/g, d => ' ' + num(+d) + ' ').replace(/ {2,}/g, ' ');
   function track(text) {
     const seg = [], stress = [], words = [], tok = spell(text).match(/[A-Za-z\u00C0-\u024F'\u2019\u2018]+|[.!?\u2026]+|[,;:\u2014\u2013()]|\n+/g) || []; let t = 30, open = true;
     for (const k of tok) {
