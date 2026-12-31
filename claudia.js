@@ -412,7 +412,8 @@ const Voice = (() => {
     bourbon: 'Burben', /* the street, and the drink */
     treme: 'Tremay', 'trem\u00e9': 'Tremay',
     monde: 'Mond', /* Cafe du Monde: one syllable */
-    cigar: 'Sih Garr', cigars: 'Sih Garrs'
+    cigar: 'Suh Gar', cigars: 'Suh Gars', /* suh-GAR */
+    guitar: 'Gatarre', guitars: 'Gatarres' /* guh-TAR */
   })), local = t => t.normalize('NFC').replace(/\bcaf\u00e9(?=\s+du\s+monde\b)/gi, w => w[0] + 'afe').replace(/[A-Za-z\u00C0-\u024F]+/g, w => { const s = w !== 'burgundy' && LOCAL.get(w.toLowerCase()); return !s ? w : /^[a-z]/.test(w) ? s[0].toLowerCase() + s.slice(1) : s; });
   /* "should, too": no pause before that "too", which means "also" (picked by ear, December 31, 2026; README). The other one keeps it: "it's six, too late to park" */
   const TOO = /,(?=\s+too(?:\s*(?:[.,;:!?\u2026()\u2013\u2014"'\u201d\u2019]|$)|\s+(?:and|but|or|nor|so|as|if|when|while|because|since|though|although|until|before|after|for|from|in|on|at|by|with|to|of|the|a|an|this|that|these|those|they|we|you|he|she|it|is|are|was|were|will|would|should|could|can|did|do|does|has|have|had)\b))/gim;
