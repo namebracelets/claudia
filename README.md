@@ -73,7 +73,7 @@ A page can't press the keyboard's microphone key itself. In your own loop use `c
 python3 tools/record.py lines.txt out/today      # writes out/today.json and out/today.wav, about 48 KB a second
 Claudia.float({ light: true, lines: 'out/today.json', say: 'the same text, moods included' })
 ```
-`light` never fetches the big voice. A line that wasn't recorded is shown as captions. Messages recorded before December 27, 2026 have the voice she had before: record them again. The same goes for any recorded before December 30, 2026 with one of the names below in it.
+`light` never fetches the big voice. A line that wasn't recorded is shown as captions. Messages recorded before December 27, 2026 have the voice she had before: record them again. The same goes for any recorded before December 31, 2026 with one of the names below in it.
 
 ## Names she says like a local
 
@@ -86,9 +86,10 @@ Write these the normal way. Her voice and lips get a spelling that makes her say
 | Tchoupitoulas (also the slip Tchopitoulas) | Choppa-toolus | CHOP-uh-TOO-lus |
 | Chartres | Charters | CHAR-ters |
 | Marigny | Marrany | MARE-uh-nee |
+| Burgundy (the street; the color, with a small b, stays as it is) | Ber Gundy | ber-GUN-dee |
 | Treme, Tremé | Tremay | truh-MAY |
 
-The list is `LOCAL` in `claudia.js`, and the same in `claude-page/voice15.js`: change both. Her voice reads spelling, not phonetic symbols, so a new name is a matter of trying: a doubled consonant keeps the vowel before it short ("Chopitoolas" came out as "chope-", "Choppa-toolus" as "chop-"), and a spelling that works in one sentence can fail in another ("Marrinee" was right about half the time, "Marrany" in 35 of 36 sentences). Keep it to one word where the name is one word. A page that respells names itself before `say` (the French Market calendar does) needs the same spellings there.
+The list is `LOCAL` in `claudia.js`, and the same in `claude-page/voice15.js`: change both. Her voice reads spelling, not phonetic symbols, so a new name is a matter of trying: a doubled consonant keeps the vowel before it short ("Chopitoolas" came out as "chope-", "Choppa-toolus" as "chop-"), and a spelling that works in one sentence can fail in another ("Marrinee" was right about half the time, "Marrany" in 35 of 36 sentences). Keep it to one word where the name is one word, unless a second one puts the weight where it belongs ("Ber Gundy"; written as usual, the middle of it was swallowed). A page that respells names itself before `say` (the French Market calendar does) needs the same spellings there.
 
 ## What was tested, and what wasn't
 
