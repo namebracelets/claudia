@@ -87,6 +87,7 @@ Write these the normal way. Her voice and lips get a spelling that makes her say
 | Chartres | Charters | CHAR-ters |
 | Marigny | Marrany | MARE-uh-nee |
 | Burgundy (the street; the color, with a small b, stays as it is) | Ber Gundy | ber-GUN-dee |
+| Bourbon (the street, and the drink) | Burben | BUR-bun |
 | Treme, Tremé | Tremay | truh-MAY |
 
 The list is `LOCAL` in `claudia.js`, and the same in `claude-page/voice15.js`: change both. Her voice reads spelling, not phonetic symbols, so a new name is a matter of trying: a doubled consonant keeps the vowel before it short ("Chopitoolas" came out as "chope-", "Choppa-toolus" as "chop-"), and a spelling that works in one sentence can fail in another ("Marrinee" was right about half the time, "Marrany" in 35 of 36 sentences). Keep it to one word where the name is one word, unless a second one puts the weight where it belongs ("Ber Gundy"; written as usual, the middle of it was swallowed). A page that respells names itself before `say` (the French Market calendar does) needs the same spellings there.

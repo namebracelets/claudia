@@ -56,6 +56,7 @@ const Voice = (() => {
     chartres: 'Charters',
     marigny: 'Marrany',
     burgundy: 'Ber Gundy', /* the street. The color, with a small b, stays as it is (below) */
+    bourbon: 'Burben', /* the street, and the drink */
     treme: 'Tremay', 'trem\u00e9': 'Tremay'
   })), local = t => t.normalize('NFC').replace(/[A-Za-z\u00C0-\u024F]+/g, w => { const s = w !== 'burgundy' && LOCAL.get(w.toLowerCase()); return !s ? w : /^[a-z]/.test(w) ? s[0].toLowerCase() + s.slice(1) : s; });
   const spell = t => local(t).replace(/\$([\d,.]+\d)/g, '$1 dollars').replace(/%/g, ' percent').replace(/&/g, ' and ').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+)\.(\d+)/g, (_, a, b) => num(+a) + ' point ' + [...b].map(d => N1[+d]).join(' ')).replace(/\d+/g, d => ' ' + num(+d) + ' ').replace(/ {2,}/g, ' ');
