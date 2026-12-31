@@ -412,7 +412,9 @@ const Voice = (() => {
     bourbon: 'Burben', /* the street, and the drink */
     treme: 'Tremay', 'trem\u00e9': 'Tremay'
   })), local = t => t.normalize('NFC').replace(/[A-Za-z\u00C0-\u024F]+/g, w => { const s = w !== 'burgundy' && LOCAL.get(w.toLowerCase()); return !s ? w : /^[a-z]/.test(w) ? s[0].toLowerCase() + s.slice(1) : s; });
-  const spell = t => local(t).replace(/\$([\d,.]+\d)/g, '$1 dollars').replace(/%/g, ' percent').replace(/&/g, ' and ').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+)\.(\d+)/g, (_, a, b) => num(+a) + ' point ' + [...b].map(d => N1[+d]).join(' ')).replace(/\d+/g, d => ' ' + num(+d) + ' ').replace(/ {2,}/g, ' ');
+  /* "should, too": no pause before that "too" (picked by ear, December 31, 2026; README). "Too" as in "too many" keeps its comma's */
+  const TOO = /,(?=\s+too\b(?!\s+(?:many|much|few|little|late|early|soon|far|long|short|close|big|small|often|hard|easy|good|bad|hot|cold|wet|dry|high|low|fast|slow|old|young|loud|quiet|busy)\b))/gi;
+  const spell = t => local(t).replace(TOO, '').replace(/\$([\d,.]+\d)/g, '$1 dollars').replace(/%/g, ' percent').replace(/&/g, ' and ').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d+)\.(\d+)/g, (_, a, b) => num(+a) + ' point ' + [...b].map(d => N1[+d]).join(' ')).replace(/\d+/g, d => ' ' + num(+d) + ' ').replace(/ {2,}/g, ' ');
   function track(text) {
     const seg = [], stress = [], words = [], tok = spell(text).match(/[A-Za-z\u00C0-\u024F'\u2019\u2018]+|[.!?\u2026]+|[,;:\u2014\u2013()]|\n+/g) || []; let t = 30, open = true;
     for (const k of tok) {
@@ -445,7 +447,7 @@ const Voice = (() => {
     for (let x of sentences(raw)) {
       const scrap = size(b) + size(x) < 235 && (size(x) < 36 || size(b) < 36 && (o.length || !first));
       if (b && !scrap && (strip(b + x).length > max || /\n\s*$/.test(b) || strip(b).length > 46 && /^\s*\[/.test(x))) push();
-      while (strip(x).length > 230) { let c = Math.max(x.lastIndexOf(', ', 200), x.lastIndexOf('; ', 200), x.lastIndexOf(': ', 200)) + 1; if (c < 50) c = x.lastIndexOf(' ', 200); if (c < 50) c = 200; push(); o.push(x.slice(0, c + 1)); x = x.slice(c + 1); } b += x;
+      while (strip(x).length > 230) { const y = x.replace(TOO, ' '); let c = Math.max(y.lastIndexOf(', ', 200), y.lastIndexOf('; ', 200), y.lastIndexOf(': ', 200)) + 1; if (c < 50) c = x.lastIndexOf(' ', 200); if (c < 50) c = 200; push(); o.push(x.slice(0, c + 1)); x = x.slice(c + 1); } b += x;
     } push(); return o.filter(x => /[\p{L}\p{N}]/u.test(strip(x)));
   }
   // *word*: Claude marks the word she should lean on. It travels to her voice as an invisible sign and is never shown
